@@ -265,3 +265,17 @@ test.describe('Personaje', () => {
     await expect(page.getByTestId('auth-screen')).toBeVisible();
   });
 });
+
+test.describe('Sonido', () => {
+  test('se puede apagar desde ajustes y la preferencia queda guardada', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-settings').click();
+    const toggle = page.getByTestId('sound-toggle');
+    await expect(toggle).toHaveText('SONIDO ENCENDIDO');
+    await toggle.click();
+    await expect(toggle).toHaveText('SONIDO APAGADO');
+    await page.reload();
+    await page.getByTestId('btn-settings').click();
+    await expect(page.getByTestId('sound-toggle')).toHaveText('SONIDO APAGADO');
+  });
+});

@@ -10,6 +10,7 @@ import {
   powerFromHold,
   stepCurve,
 } from '../input/controls';
+import { soundTick } from '../audio/director';
 import { cancelCharge, releaseShot, startCharge } from './actions';
 import { live } from './live';
 import { AUTO_DIVE_TIME, humanKeeps, NEXT_KICK_DELAY, RESULT_BANNER_DELAY, useGame } from './store';
@@ -24,6 +25,7 @@ export function MatchDirector() {
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const s = useGame.getState();
+    soundTick(s);
     if (s.screen !== 'match') return;
 
     if (s.phase === 'aim') {

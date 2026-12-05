@@ -102,7 +102,7 @@ export const AUTO_DIVE_TIME = KICK_TIME - 0.05;
 
 const emptyPractice = (): PracticeStats => ({ kicks: 0, goals: 0, saved: 0, missed: 0, successes: 0, points: 0 });
 
-interface GameState {
+export interface GameState {
   screen: Screen;
   setupMode: Mode;
   quality: QualityLevel;

@@ -549,3 +549,13 @@ button { touch-action: manipulation; }
 .profile__hero-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .character__view { top: auto; bottom: 10px; left: 50%; transform: translateX(-50%); }
 .character__hint { bottom: auto; top: 8px; }
+
+/* ---------------------------------------------------------- Sonido */
+.sound-settings { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.sound-settings__volume { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 180px; font-size: 13px; color: var(--muted); }
+.sound-settings__volume input { flex: 1; accent-color: var(--gold); }
+.mute-btn { display: inline-grid; place-items: center; padding: 6px 10px; }
+.match__top > .mute-btn { position: absolute; top: 0; right: 0; }
+@media (max-width: 900px) {
+  .match__top > .mute-btn { top: auto; bottom: 0; }
+}

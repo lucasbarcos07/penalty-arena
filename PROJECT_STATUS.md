@@ -22,6 +22,11 @@
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
 
+## Sonido
+- Todo sintetizado en el navegador con Web Audio (sin archivos ni licencias): murmullo de hinchada que sube de tensión durante la carrera, silbato antes de cada penal y triple silbato al final, pasos, remate (más fuerte con más potencia), red, palo y travesaño, atajada, grito de gol con aplausos, "uhh" cuando no entra (con aplausos si ataja) y un clic suave en los botones.
+- Los golpes salen de los eventos de la física (`events` de la simulación), sincronizados con la animación. En online, si la resolución llega tarde, no suena un golpe atrasado.
+- Ajustes → Sonido (encender/apagar y volumen, se guarda en el dispositivo) y botón de silencio en el partido. El audio arranca con el primer toque (regla de los navegadores) y se pausa al cambiar de pestaña. En iPhone, el interruptor de silencio del teléfono también lo apaga.
+
 ## Gráficos de jugadores y personaje
 - **Modelo nuevo** (generado por código, original): torso con forma real y camiseta que lo envuelve (escudo genérico y número chico adelante; nombre y número grande atrás, con borde que contrasta para leerse sobre bastones), cuello con vivo, cabeza con ojos, cejas, nariz, boca y orejas, siete peinados, rodillas articuladas, botines con tapones, guantes de arquero y mangas largas para el arquero. Animación con flexión de rodillas, inclinación del cuerpo y movimiento de cabeza. Mejores sombras (sin "acné" de sombra).
 - **Tu jugador** (menú TU JUGADOR o Perfil → PERSONALIZAR JUGADOR): color de piel (6), peinado (7), color de pelo (8) y nombre en la camiseta (2 a 12 letras; vacío = nombre de usuario). Vista 3D girable, frente y espalda. Requiere cuenta.

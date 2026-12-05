@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSound } from '../audio/sound';
 import {
   currentKeeper,
   currentShooter,
@@ -207,6 +208,30 @@ function OpponentAway({ since, graceSeconds }: { since: number; graceSeconds: nu
   );
 }
 
+function MuteButton() {
+  const muted = useSound((s) => s.muted);
+  const toggle = useSound((s) => s.toggleMute);
+  return (
+    <button
+      type="button"
+      className="btn btn--ghost btn--small mute-btn"
+      onClick={toggle}
+      aria-label={muted ? 'Activar sonido' : 'Silenciar'}
+      aria-pressed={muted}
+      data-testid="btn-mute"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+        {muted ? (
+          <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        ) : (
+          <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+        )}
+      </svg>
+    </button>
+  );
+}
+
 function formatPoints(n: number): string {
   return n > 0 ? `+${n}` : String(n);
 }
@@ -240,6 +265,7 @@ export function MatchScreen() {
           ✕<span className="match__exit-label"> SALIR</span>
         </button>
         <FullscreenButton />
+        <MuteButton />
         {versus ? <ScoreHud /> : <PracticeHud />}
       </div>
 
