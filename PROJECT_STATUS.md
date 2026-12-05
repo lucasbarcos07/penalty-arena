@@ -35,7 +35,7 @@
 - **ENTRENAMIENTO**: Penales libres, Dirección (arco vacío + objetivo), Potencia (franja pedida), Efecto (objetivo con al menos 50 % de efecto) y Atajadas (patea el bot del nivel elegido). Series de 10 con puntaje.
 
 ## Pendiente de configuración (requiere tu cuenta)
-1. **URL del sitio en Supabase Auth** (Authentication → URL Configuration): Site URL `https://penalty-arena-coral.vercel.app` y la misma en Redirect URLs. Sin esto, los enlaces de confirmación y recuperación apuntan a localhost.
+1. ~~URL del sitio en Supabase Auth~~ ✅ Configurado el 5/12: Site URL `https://penalty-arena-coral.vercel.app` y Redirect URL `https://penalty-arena-coral.vercel.app/**`. Verificado: el juego publicado se comunica con Supabase Auth.
 2. **Google**: crear credenciales OAuth en Google Cloud y cargarlas en Supabase (Authentication → Providers → Google).
 3. **Correos**: el servidor de correo incluido en Supabase tiene un límite muy bajo (unos pocos correos por hora). Antes del lanzamiento conviene configurar un SMTP propio (por ejemplo Resend, con plan gratuito).
 
