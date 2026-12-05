@@ -5,14 +5,14 @@ import { live } from './live';
 import { AUTO_DIVE_TIME, humanKeeps, onlineSender, useGame } from './store';
 
 const players: MatchSnapshot['players'] = [
-  { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true },
-  { userId: 'u2', username: 'Beto', avatarId: 'a02', clubId: 'nacional', kit: 'home', connected: true },
+  { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true, guest: false },
+  { userId: 'u2', username: 'Beto', avatarId: 'a02', clubId: 'nacional', kit: 'home', connected: true, guest: false },
 ];
 
 function snap(over: Partial<MatchSnapshot> = {}): MatchSnapshot {
   return {
     matchId: 'm1', you: 0, players, kicks: [], kickIndex: 0, phase: 'aiming', shooter: 0, keeper: 1,
-    score: [0, 0], deadlineMs: 15000, suddenDeath: false, ...over,
+    score: [0, 0], deadlineMs: 15000, suddenDeath: false, ranked: true, ...over,
   };
 }
 
@@ -118,7 +118,7 @@ describe('partida online en el cliente', () => {
     useGame.getState().applyOnlineSnapshot(snap());
     useGame.getState().setOpponentConnected(false, 30);
     expect(useGame.getState().online?.opponentAway?.graceSeconds).toBe(30);
-    useGame.getState().onlineEnded({ matchId: 'm1', winner: 0, reason: 'desconexion', score: [0, 0], xp: [30, 10], saved: true });
+    useGame.getState().onlineEnded({ matchId: 'm1', winner: 0, reason: 'desconexion', score: [0, 0], xp: [30, 10], saved: true, points: [16, -16] });
     const s = useGame.getState();
     expect(s.phase).toBe('finished');
     expect(s.online?.ended?.reason).toBe('desconexion');

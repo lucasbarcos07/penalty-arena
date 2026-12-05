@@ -65,6 +65,8 @@ export class Room {
   private readonly kicks: KickLog[] = [];
   private readonly startedAt = new Date();
   private ended = false;
+  /** Suma a la tabla general solo si los dos jugadores tienen cuenta. */
+  readonly ranked: boolean;
 
   constructor(
     p0: PlayerProfile,
@@ -78,6 +80,7 @@ export class Room {
       { profile: p0, channel: null, graceTimer: null, disconnectedAt: null },
       { profile: p1, channel: null, graceTimer: null, disconnectedAt: null },
     ];
+    this.ranked = !p0.guest && !p1.guest;
   }
 
   slotOf(userId: string): Slot | null {
@@ -115,6 +118,7 @@ export class Room {
       score: [g0, g1],
       deadlineMs: this.deadlineAt === null ? null : Math.max(0, this.deadlineAt - Date.now()),
       suddenDeath: isSuddenDeath(this.match),
+      ranked: this.ranked,
     };
   }
 
@@ -127,6 +131,7 @@ export class Room {
       clubId: p.profile.clubId,
       kit: p.profile.kit,
       connected: p.channel !== null,
+      guest: p.profile.guest,
     };
   }
 
@@ -327,18 +332,21 @@ export class Room {
       endedAt: new Date(),
     };
     let xp: [number, number] = [0, 0];
+    let points: [number, number] | null = null;
     let saved = false;
-    // Solo se registran partidas con al menos un penal pateado.
-    if (this.kicks.length > 0) {
+    // Solo se registran partidas entre usuarios registrados con al menos un penal pateado.
+    if (this.ranked && this.kicks.length > 0) {
       try {
-        xp = await this.repo.saveMatch(record);
+        const r = await this.repo.saveMatch(record);
+        xp = r.xp;
+        points = r.points;
         saved = true;
       } catch (e) {
         this.log('error al guardar partida', { room: this.id, error: String(e) });
       }
     }
     for (const s of [0, 1] as const) {
-      this.players[s].channel?.emit('match:ended', { matchId: this.id, winner, reason, score: [g0, g1], xp, saved });
+      this.players[s].channel?.emit('match:ended', { matchId: this.id, winner, reason, score: [g0, g1], xp, saved, points });
     }
     this.onEnded(this);
   }

@@ -207,6 +207,10 @@ function OpponentAway({ since, graceSeconds }: { since: number; graceSeconds: nu
   );
 }
 
+function formatPoints(n: number): string {
+  return n > 0 ? `+${n}` : String(n);
+}
+
 function KeeperInstructions() {
   const coarse = isCoarsePointer();
   return (
@@ -245,6 +249,7 @@ export function MatchScreen() {
             PATEA: <b>{sideLabel(sides[shooter])}</b>
             {mode === 'bot' && bot && <> · ataja el bot ({LEVEL_LABEL[levelFromSkill(bot.skill)]})</>}
             {mode === 'online' && <> · <Countdown deadlineAt={online?.deadlineAt ?? null} /></>}
+            {mode === 'online' && online && !online.ranked && <span className="friendly-tag" data-testid="friendly-tag">AMISTOSO · NO SUMA PUNTOS</span>}
           </div>
           <AimPanel />
         </>
@@ -339,7 +344,11 @@ export function MatchScreen() {
           <p className="modal__text">
             {online.ended.reason === 'abandono' && 'La partida terminó por abandono. '}
             {online.ended.reason === 'desconexion' && 'La partida terminó por desconexión. '}
-            {online.ended.saved ? `Partida registrada · +${online.ended.xp[online.you]} XP` : 'Esta partida no se registró.'}
+            {online.ended.saved
+              ? `Partida registrada · +${online.ended.xp[online.you]} XP${online.ended.points ? ` · ${formatPoints(online.ended.points[online.you])} pts de ranking` : ' · sin puntos de ranking (ya jugaron 3 partidas con puntos hoy)'}`
+              : online.ranked
+                ? 'Esta partida no se registró.'
+                : 'Partida amistosa con invitado: no suma puntos ni estadísticas.'}
           </p>
           <div className="modal__actions">
             <button type="button" className="btn btn--ghost" onClick={goToMenu} data-testid="btn-menu">MENÚ</button>

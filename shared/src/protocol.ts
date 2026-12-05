@@ -26,6 +26,8 @@ export interface OnlinePlayer {
   clubId: string | null;
   kit: 'home' | 'away';
   connected: boolean;
+  /** Jugador sin cuenta: no suma puntos. */
+  guest: boolean;
 }
 
 export interface OnlineKick {
@@ -50,6 +52,8 @@ export interface MatchSnapshot {
   /** Milisegundos que quedan para la decisión actual (null si no corre reloj). */
   deadlineMs: number | null;
   suddenDeath: boolean;
+  /** true si la partida suma a la tabla general (los dos jugadores registrados). */
+  ranked: boolean;
 }
 
 export interface RunupEvent {
@@ -83,6 +87,8 @@ export interface EndedEvent {
   /** Experiencia ganada por cada jugador (si la partida se registró). */
   xp: [number, number];
   saved: boolean;
+  /** Puntos de ranking ganados o perdidos por cada jugador (null si no hubo puntos). */
+  points: [number, number] | null;
 }
 
 export interface QueueStatus {
@@ -102,7 +108,7 @@ export interface ServerError {
 }
 
 export interface ServerToClient {
-  session: (s: { userId: string; username: string }) => void;
+  session: (s: { userId: string; username: string; guest: boolean }) => void;
   'queue:status': (s: QueueStatus) => void;
   'queue:timeout': () => void;
   'queue:left': () => void;
@@ -120,6 +126,22 @@ export interface ClientToServer {
   'match:shot': (d: ShotDecision) => void;
   'match:dive': (d: DiveDecision) => void;
   'match:leave': () => void;
+}
+
+/** Datos con los que se conecta un invitado (sin cuenta). */
+export interface GuestHandshake {
+  /** Identificador aleatorio guardado en el dispositivo (para reconectar). */
+  guestId: string;
+  clubId?: string | null;
+  kit?: 'home' | 'away';
+}
+
+export const GUEST_ID_RE = /^[a-zA-Z0-9-]{16,64}$/;
+
+/** Nombre visible de un invitado, derivado de su identificador. */
+export function guestName(guestId: string): string {
+  const tail = guestId.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+  return `Invitado ${tail}`;
 }
 
 /** Tiempos por defecto (el servidor puede configurarlos). */

@@ -35,6 +35,12 @@ function client(token: string): Client {
   return c;
 }
 
+function guestClient(guestId: string, extra: Record<string, unknown> = {}): Client {
+  const c = connect(`http://localhost:${port}`, { auth: { guest: { guestId, ...extra } }, transports: ['websocket'], reconnection: false, forceNew: true });
+  clients.push(c);
+  return c;
+}
+
 function once<E extends keyof ServerToClient>(c: Client, event: E, filter?: (...a: Parameters<ServerToClient[E]>) => boolean, ms = 6000): Promise<Parameters<ServerToClient[E]>[0]> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error(`timeout esperando ${String(event)}`)), ms);
@@ -53,9 +59,9 @@ const connected = (c: Client) => (c.connected ? Promise.resolve() : new Promise<
 beforeEach(async () => {
   repo = new MemoryRepository();
   for (const [id, name] of [['u-ana', 'Ana'], ['u-beto', 'Beto'], ['u-caro', 'Caro']] as const) {
-    repo.profiles.set(id, { userId: id, username: name, avatarId: 'a01', clubId: 'penarol', kit: 'home' });
+    repo.profiles.set(id, { userId: id, username: name, avatarId: 'a01', clubId: 'penarol', kit: 'home', guest: false });
   }
-  repo.profiles.set('u-sinperfil', { userId: 'u-sinperfil', username: null, avatarId: 'a01', clubId: null, kit: 'home' });
+  repo.profiles.set('u-sinperfil', { userId: 'u-sinperfil', username: null, avatarId: 'a01', clubId: null, kit: 'home', guest: false });
   server = createGameServer(cfg, new TokenTableVerifier(tokens), repo);
   port = await server.listen(0);
 });
@@ -85,6 +91,80 @@ describe('autenticación', () => {
   it('rechaza cuentas sin nombre de usuario', async () => {
     const c = client('tok-sinperfil');
     await expect(connected(c)).rejects.toThrow(/perfil_incompleto/);
+  });
+});
+
+describe('invitados (sin cuenta)', () => {
+  it('un invitado puede conectarse y jugar, pero la partida no suma ni se registra', async () => {
+    const g = guestClient('invitado-abcdef1234567890', { clubId: 'nacional', kit: 'away' });
+    const session = once(g, 'session');
+    await connected(g);
+    const sess = await session;
+    expect(sess.guest).toBe(true);
+    expect(sess.username).toMatch(/^Invitado [A-Z0-9]{4}$/);
+    const a = client('tok-ana');
+    await connected(a);
+    const sa = once(a, 'match:state');
+    const sg = once(g, 'match:state');
+    a.emit('queue:join');
+    g.emit('queue:join');
+    const [stA, stG] = await Promise.all([sa, sg]);
+    expect(stA.ranked).toBe(false);
+    expect(stG.ranked).toBe(false);
+    const guestPlayer = stG.players[stG.you];
+    expect(guestPlayer.guest).toBe(true);
+    expect(guestPlayer.clubId).toBe('nacional');
+    // Se juega un penal y el invitado abandona: nada se registra.
+    const shooterC = stA.shooter === stA.you ? a : g;
+    const keeperC = shooterC === a ? g : a;
+    const runup = once(keeperC, 'match:runup');
+    shooterC.emit('match:shot', { aimU: 0.5, aimV: 0.5, power: 0.5, curve: 0 });
+    await runup;
+    const resolved = once(a, 'match:resolved');
+    keeperC.emit('match:dive', { diveTime: 0.95, dirU: -0.5, dirV: 0.5 });
+    await resolved;
+    const ended = once(a, 'match:ended');
+    g.emit('match:leave');
+    const e = (await ended) as EndedEvent;
+    expect(e.reason).toBe('abandono');
+    expect(e.saved).toBe(false);
+    expect(e.points).toBeNull();
+    expect(repo.matches).toHaveLength(0);
+  });
+
+  it('dos usuarios registrados juegan una partida con puntos', async () => {
+    const { stA } = await pair();
+    expect(stA.ranked).toBe(true);
+    expect(stA.players.every((p) => !p.guest)).toBe(true);
+  });
+
+  it('rechaza identificadores de invitado inválidos y club inexistente queda sin club', async () => {
+    const bad = guestClient('corto');
+    await expect(connected(bad)).rejects.toThrow(/invitado_invalido/);
+    const g = guestClient('invitado-0000000000000000', { clubId: 'club-falso' });
+    await connected(g);
+    const c = client('tok-caro');
+    await connected(c);
+    const sg = once(g, 'match:state');
+    g.emit('queue:join');
+    c.emit('queue:join');
+    const st = await sg;
+    expect(st.players[st.you].clubId).toBeNull();
+  });
+
+  it('limita la cantidad de invitados por dirección IP', async () => {
+    const list = Array.from({ length: cfg.maxGuestsPerIp }, (_, i) => guestClient(`invitado-limite-${String(i).padStart(8, '0')}`));
+    await Promise.all(list.map(connected));
+    const extra = guestClient('invitado-limite-extra0000');
+    await expect(connected(extra)).rejects.toThrow(/demasiados_invitados/);
+  });
+
+  it('con invitados desactivados, se exige cuenta', async () => {
+    await server.close();
+    server = createGameServer({ ...cfg, allowGuests: false }, new TokenTableVerifier(tokens), repo);
+    port = await server.listen(0);
+    const g = guestClient('invitado-abcdef1234567890');
+    await expect(connected(g)).rejects.toThrow(/no_autenticado/);
   });
 });
 
@@ -174,6 +254,8 @@ describe('partida con autoridad del servidor', () => {
     const ended = (await once(a, 'match:ended', undefined, 25000)) as EndedEvent;
     expect(ended.reason).toBe('normal');
     expect(ended.saved).toBe(true);
+    expect(ended.points).not.toBeNull();
+    expect(ended.points![0]).toBe(-ended.points![1]);
     expect(repo.matches).toHaveLength(1);
     expect(repo.matches[0]!.kicks.length).toBeGreaterThanOrEqual(3);
     expect(byId.size).toBe(2);

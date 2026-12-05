@@ -39,7 +39,8 @@ import { drillInfo, drillSetup, judgeDrill, type DrillType, type DrillVerdict } 
 import { PRACTICE_OPPONENT_KIT, pickKeeperKit } from './kitUtils';
 import { live, resetLiveForKick } from './live';
 
-export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training' | 'online';
+export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training' | 'online' | 'ranking';
+export type RankingTab = 'players' | 'clubs';
 export type Mode = 'local' | 'practice' | 'bot' | 'online';
 export type Phase = 'intro' | 'aim' | 'wait' | 'handoff' | 'live' | 'result' | 'finished';
 
@@ -112,6 +113,8 @@ interface GameState {
   goToMenu: () => void;
   openSetup: (mode: Mode) => void;
   openClubs: (returnTo?: Screen) => void;
+  rankingTab: RankingTab;
+  openRanking: (tab: RankingTab) => void;
   setQuality: (q: QualityLevel) => void;
   setSettingsOpen: (open: boolean) => void;
 
@@ -150,6 +153,8 @@ export interface OnlineMatchInfo {
   timeoutKick: boolean;
   /** Resultado del penal en curso, que se suma al marcador al mostrarse. */
   pendingOutcome: ShotOutcome | null;
+  /** La partida suma a la tabla general (los dos con cuenta). */
+  ranked: boolean;
 }
 
 /** Envío de decisiones al servidor (lo registra el cliente online para evitar dependencias circulares). */
@@ -227,6 +232,8 @@ export const useGame = create<GameState>()((set, get) => ({
   },
   openSetup: (mode) => set({ screen: mode === 'practice' ? 'training' : 'setup', setupMode: mode }),
   openClubs: (returnTo = 'menu') => set({ screen: 'clubs', clubsReturn: returnTo }),
+  rankingTab: 'players',
+  openRanking: (tab) => set({ screen: 'ranking', rankingTab: tab }),
   setQuality: (q) => {
     saveQuality(q);
     set({ quality: q });
@@ -482,6 +489,7 @@ export const useGame = create<GameState>()((set, get) => ({
       ended: null,
       timeoutKick: newKick ? false : (prev?.timeoutKick ?? false),
       pendingOutcome: newKick ? null : (prev?.pendingOutcome ?? null),
+      ranked: snap.ranked,
     };
     let phase = s.phase;
     if (snap.phase === 'aiming' && (newKick || s.mode !== 'online' || (s.phase !== 'aim' && s.phase !== 'wait'))) {

@@ -18,6 +18,7 @@ const I = {
   custom: <Icon name="shirt" />,
   profile: <Icon name="user" />,
   gear: <Icon name="gear" />,
+  bolt: <Icon name="bolt" />,
 };
 
 function ProfileCard() {
@@ -65,6 +66,7 @@ export function MainMenu() {
   const openSetup = useGame((s) => s.openSetup);
   const goTo = useGame((s) => s.goTo);
   const setSettingsOpen = useGame((s) => s.setSettingsOpen);
+  const openRanking = useGame((s) => s.openRanking);
   const profile = useSession((s) => s.profile);
 
   return (
@@ -83,17 +85,18 @@ export function MainMenu() {
         <div className="menu__secondary">
           <MenuButton icon={I.train} label="ENTRENAMIENTO" sub="Dirección, potencia, efecto, atajadas" onClick={() => openSetup('practice')} testId="btn-training" />
           <MenuButton icon={I.profile} label="PERFIL" sub={profile ? 'Tu cuenta y tu club' : 'Iniciar sesión'} onClick={() => goTo(profile ? 'profile' : 'auth')} testId="btn-profile" />
-          <MenuButton icon={I.online} label="JUGAR ONLINE" sub="Contra otros jugadores · suma estadísticas" onClick={() => goTo('online')} testId="btn-online" />
-          <MenuButton icon={I.cup} label="COMPETIR" stage={7} testId="btn-compete" />
+          <MenuButton icon={I.online} label="JUGAR ONLINE" sub={profile ? 'Contra otros jugadores · suma puntos' : 'Contra otros jugadores · también sin cuenta'} onClick={() => goTo('online')} testId="btn-online" />
+          <MenuButton icon={I.cup} label="TABLA GENERAL" sub="Ranking de jugadores · premios a los primeros" onClick={() => openRanking('players')} testId="btn-ranking" />
+          <MenuButton icon={I.bolt} label="COMPETIR" stage={7} testId="btn-compete" />
           <MenuButton icon={I.league} label="LIGAS" stage={6} testId="btn-leagues" />
-          <MenuButton icon={I.fans} label="HINCHADAS" stage={5} testId="btn-fans" />
+          <MenuButton icon={I.fans} label="HINCHADAS" sub="Ranking de clubes por puntos" onClick={() => openRanking('clubs')} testId="btn-fans" />
           <MenuButton icon={I.custom} label="PERSONALIZACIÓN" stage={8} testId="btn-custom" />
           <MenuButton icon={I.gear} label="AJUSTES" sub="Calidad gráfica" onClick={() => setSettingsOpen(true)} testId="btn-settings" />
         </div>
       </nav>
 
       <footer className="menu__footer">
-        <span>Versión 0.4 · Etapas 1 a 4</span>
+        <span>Versión 0.5 · Etapas 1 a 5</span>
         <span>Escudos y camisetas: diseños originales inspirados en los colores de cada club. No son oficiales.</span>
       </footer>
     </div>

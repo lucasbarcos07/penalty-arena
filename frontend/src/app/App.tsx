@@ -9,6 +9,7 @@ import { MainMenu } from '../screens/MainMenu';
 import { MatchScreen } from '../screens/MatchScreen';
 import { OnlineScreen } from '../screens/OnlineScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { RankingScreen } from '../screens/RankingScreen';
 import { SettingsModal } from '../screens/SettingsModal';
 import { SetupScreen } from '../screens/SetupScreen';
 import { TrainingScreen } from '../screens/TrainingScreen';
@@ -42,6 +43,7 @@ export function App() {
         {screen === 'online' && <OnlineScreen />}
         {screen === 'auth' && <AuthScreen />}
         {screen === 'profile' && <ProfileScreen />}
+        {screen === 'ranking' && <RankingScreen />}
         <SettingsModal />
       </div>
     </div>

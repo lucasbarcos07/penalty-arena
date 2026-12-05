@@ -20,6 +20,8 @@ export interface PlayerStats {
   shots: number;
   saves: number;
   shots_faced: number;
+  ranking_points: number;
+  ranked_matches: number;
 }
 
 export interface GuestPrefs {
@@ -114,7 +116,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       sb.from('profiles').select('id,username,avatar_id,favorite_club_id,preferred_kit').eq('id', uid).maybeSingle(),
       sb
         .from('player_statistics')
-        .select('level,experience,matches_played,wins,losses,goals,shots,saves,shots_faced')
+        .select('level,experience,matches_played,wins,losses,goals,shots,saves,shots_faced,ranking_points,ranked_matches')
         .eq('user_id', uid)
         .maybeSingle(),
     ]);

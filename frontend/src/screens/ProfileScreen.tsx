@@ -143,6 +143,7 @@ export function ProfileScreen() {
   if (!profile) return null;
   const rows: [string, string | number][] = stats
     ? [
+        ['Puntos de ranking', stats.ranked_matches > 0 ? stats.ranking_points : '— (sin partidas con puntos)'],
         ['Partidos online', stats.matches_played],
         ['Victorias', stats.wins],
         ['Derrotas', stats.losses],

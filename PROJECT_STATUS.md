@@ -1,6 +1,6 @@
 # PROJECT_STATUS — PENALTY ARENA
 
-Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2, 3 y 4**
+Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2, 3, 4 y 5**
 
 ## Resumen de etapas
 
@@ -10,7 +10,7 @@
 | 2 | Registro, autenticación, perfiles, clubes, camisetas | ✅ Terminada (Google: falta cargar credenciales) |
 | 3 | Backend, Socket.IO, multijugador, búsqueda de rivales, reconexión | ✅ Terminada |
 | 4 | Bots adaptativos, entrenamiento completo | ✅ Terminada |
-| 5 | Rankings, hinchadas, puntuación colectiva | — |
+| 5 | Tabla general, hinchadas, puntuación colectiva, online sin cuenta | ✅ Terminada (recompensas: a definir) |
 | 6 | Ligas, ascensos y descensos, ciclos de 72 h | — |
 | 7 | Torneos, temporadas, campeones | — |
 | 8 | Monedas, inventario, personalización | — |
@@ -21,6 +21,17 @@
 - Servidor de partidas: https://penalty-arena-server.onrender.com (Render, plan gratuito; se duerme tras 15 min sin uso y tarda ~1 min en despertar). Salud: `/health`.
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
+
+## Etapa 5: tabla general, hinchadas y online sin cuenta
+- **Tabla general (jugadores)**: puntos tipo Elo. Todos arrancan con 1000; ganarle a alguien con más puntos da más (máximo ±32 por partida) y nadie baja de 0. Solo aparecen quienes jugaron al menos una partida con puntos. Vista pública `ranking_players` (top 100 + "tu posición").
+- **Hinchadas (clubes)**: cada partida con puntos suma al club elegido por cada jugador: 3 si gana, 1 si pierde. Tabla `club_statistics`, vista pública `ranking_clubs` con cantidad de hinchas.
+- **Qué suma**: solo partidas online entre dos jugadores con cuenta. Antiabuso: entre la misma pareja, solo las 3 primeras partidas de cada 24 h dan puntos de ranking y de hinchada (la experiencia sí suma).
+- Todo lo calcula `record_online_match` en la base de datos (solo el servidor puede ejecutarla); los jugadores no pueden modificar puntos.
+- **Online sin cuenta**: al entrar a JUGAR ONLINE sin sesión aparece un aviso (no suma puntos a la tabla general; los primeros puestos reciben recompensas) con dos opciones: registrarse o jugar como invitado. El invitado se identifica con un código aleatorio guardado en el dispositivo (para reconectar), se llama "Invitado XXXX" y usa el club elegido en el dispositivo. Las partidas con un invitado se marcan como **amistosas**: no se registran ni suman nada para ninguno de los dos, y se avisa en pantalla.
+- Límite de 4 conexiones de invitado por IP. Variables del servidor: `ALLOW_GUESTS` (por defecto `true`), `MAX_GUESTS_PER_IP` (por defecto 4).
+- Menú: botones TABLA GENERAL y HINCHADAS. El perfil muestra los puntos de ranking y el final de cada partida online muestra los puntos ganados o perdidos.
+- **Recompensas**: se anuncian en pantalla pero todavía no están definidas ni implementadas (se ven más adelante, junto con temporadas en la Etapa 7 y monedas en la Etapa 8).
+- Pruebas: 5 nuevas del servidor (invitados, partida amistosa no registrada, límites), función SQL probada con 4 partidas reales dentro de una transacción revertida (Elo, límite por pareja, puntos de club) y 3 nuevas de navegador.
 
 ## Etapa 3: multijugador online
 - **Servidor** (`backend/`): Node + Fastify + Socket.IO, autoridad total. Cola de búsqueda (aviso a los 45 s con opción de bot), salas de 2, turnos alternados, 15 s para patear (si no, errado), resolución con la misma física determinista, una sesión por usuario, límite de mensajes por conexión.
@@ -110,5 +121,4 @@
 - La balanza de dificultad (alcance del arquero, desvío por potencia) quedó calibrada a ~80 % de goles contra el arquero básico. Se revisará con pruebas de jugadores reales.
 
 ## Próximo paso
-**Etapa 5**: rankings de jugadores y clubes, hinchadas y puntuación colectiva.
-Pedido del usuario para esta etapa: el modo online debe poder jugarse **sin iniciar sesión** (como invitado), con una advertencia clara de que sin registrarse no se suman puntos a la tabla general, que da recompensas a los primeros puestos (las recompensas se definen más adelante). Las partidas con invitados no cuentan para el ranking.
+**Etapa 6**: ligas por divisiones, ascensos y descensos, ciclos de 72 h. Pendiente de definir con el usuario: las recompensas de la tabla general.

@@ -13,6 +13,10 @@ export interface ServerConfig {
   runupLeadMs: number;
   diveNetworkAllowanceMs: number;
   resultHoldMs: number;
+  /** Permitir jugar online sin cuenta (las partidas con invitados no suman). */
+  allowGuests: boolean;
+  /** Máximo de conexiones de invitado por dirección IP. */
+  maxGuestsPerIp: number;
 }
 
 const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) ? Number(v) : d);
@@ -33,5 +37,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     runupLeadMs: ONLINE_DEFAULTS.runupLeadMs,
     diveNetworkAllowanceMs: ONLINE_DEFAULTS.diveNetworkAllowanceMs,
     resultHoldMs: ONLINE_DEFAULTS.resultHoldMs,
+    allowGuests: env.ALLOW_GUESTS !== 'false',
+    maxGuestsPerIp: num(env.MAX_GUESTS_PER_IP, 4),
   };
 }

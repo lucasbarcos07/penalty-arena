@@ -1,11 +1,11 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Server, type Socket } from 'socket.io';
-import type { ClientToServer, ServerToClient } from '@pa/shared';
+import { CLUBS, GUEST_ID_RE, guestName, type ClientToServer, type ServerToClient } from '@pa/shared';
 import type { ServerConfig } from './config';
 import type { AuthVerifier, MatchRepository, PlayerProfile } from './repo';
 import { Room } from './room';
 
-type GameSocket = Socket<ClientToServer, ServerToClient, Record<string, never>, { userId: string; profile: PlayerProfile }>;
+type GameSocket = Socket<ClientToServer, ServerToClient, Record<string, never>, { userId: string; profile: PlayerProfile; guestIp?: string }>;
 
 interface QueueEntry {
   userId: string;
@@ -49,6 +49,10 @@ export function createGameServer(cfg: ServerConfig, verifier: AuthVerifier, repo
   const queue: QueueEntry[] = [];
   const rooms = new Map<string, Room>();
   const roomOf = new Map<string, Room>();
+
+  /** Conexiones de invitado por IP (para limitar abusos). */
+  const guestsPerIp = new Map<string, number>();
+  const clubIds = new Set(CLUBS.map((c) => c.id));
 
   const removeFromQueue = (userId: string) => {
     const i = queue.findIndex((q) => q.userId === userId);
@@ -101,9 +105,36 @@ export function createGameServer(cfg: ServerConfig, verifier: AuthVerifier, repo
   }, 1000);
 
   // ------------------------------------------------------------ autenticación
+  const clientIp = (socket: Socket) => {
+    const fwd = socket.handshake.headers['x-forwarded-for'];
+    const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
+    return first || socket.handshake.address || 'desconocida';
+  };
+
   io.use(async (socket, next) => {
     try {
-      const token = (socket.handshake.auth as { token?: unknown })?.token;
+      const auth = (socket.handshake.auth ?? {}) as { token?: unknown; guest?: unknown };
+      const token = auth.token;
+      // Invitado: sin cuenta, no suma puntos ni estadísticas.
+      if ((typeof token !== 'string' || token === '') && auth.guest && typeof auth.guest === 'object') {
+        if (!cfg.allowGuests) return next(new Error('no_autenticado'));
+        const g = auth.guest as { guestId?: unknown; clubId?: unknown; kit?: unknown };
+        if (typeof g.guestId !== 'string' || !GUEST_ID_RE.test(g.guestId)) return next(new Error('invitado_invalido'));
+        const ip = clientIp(socket);
+        if ((guestsPerIp.get(ip) ?? 0) >= cfg.maxGuestsPerIp) return next(new Error('demasiados_invitados'));
+        const clubId = typeof g.clubId === 'string' && clubIds.has(g.clubId) ? g.clubId : null;
+        socket.data.userId = `invitado:${g.guestId}`;
+        socket.data.profile = {
+          userId: socket.data.userId,
+          username: guestName(g.guestId),
+          avatarId: 'a01',
+          clubId,
+          kit: g.kit === 'away' ? 'away' : 'home',
+          guest: true,
+        };
+        socket.data.guestIp = ip;
+        return next();
+      }
       if (typeof token !== 'string') return next(new Error('no_autenticado'));
       const userId = await verifier.verify(token);
       if (!userId) return next(new Error('no_autenticado'));
@@ -129,7 +160,9 @@ export function createGameServer(cfg: ServerConfig, verifier: AuthVerifier, repo
       previous.disconnect(true);
     }
     sockets.set(userId, socket);
-    socket.emit('session', { userId, username: profile.username ?? 'Jugador' });
+    const guestIp = socket.data.guestIp;
+    if (guestIp) guestsPerIp.set(guestIp, (guestsPerIp.get(guestIp) ?? 0) + 1);
+    socket.emit('session', { userId, username: profile.username ?? 'Jugador', guest: profile.guest });
 
     // Reconexión a una partida en curso.
     const existing = roomOf.get(userId);
@@ -178,6 +211,11 @@ export function createGameServer(cfg: ServerConfig, verifier: AuthVerifier, repo
     socket.on('match:leave', guard(() => roomAction((room, slot) => room.onLeave(slot))));
 
     socket.on('disconnect', () => {
+      if (guestIp) {
+        const n = (guestsPerIp.get(guestIp) ?? 1) - 1;
+        if (n <= 0) guestsPerIp.delete(guestIp);
+        else guestsPerIp.set(guestIp, n);
+      }
       if (sockets.get(userId)?.id !== socket.id) return; // ya reemplazada
       sockets.delete(userId);
       removeFromQueue(userId);

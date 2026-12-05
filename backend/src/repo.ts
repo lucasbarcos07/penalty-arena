@@ -7,6 +7,14 @@ export interface PlayerProfile {
   avatarId: string;
   clubId: string | null;
   kit: 'home' | 'away';
+  /** Invitado sin cuenta: sus partidas no se registran ni suman puntos. */
+  guest: boolean;
+}
+
+export interface SaveResult {
+  xp: [number, number];
+  /** Puntos de ranking de cada jugador (null si la partida no sumó puntos). */
+  points: [number, number] | null;
 }
 
 export interface KickLog {
@@ -37,8 +45,8 @@ export interface AuthVerifier {
 
 export interface MatchRepository {
   getProfile(userId: string): Promise<PlayerProfile | null>;
-  /** Registra la partida y actualiza estadísticas. Devuelve la experiencia ganada. */
-  saveMatch(m: MatchRecord): Promise<[number, number]>;
+  /** Registra la partida y actualiza estadísticas, ranking y puntos de hinchada. */
+  saveMatch(m: MatchRecord): Promise<SaveResult>;
 }
 
 /** Verifica el token con Supabase Auth (no necesita la clave secreta). */
@@ -74,10 +82,12 @@ export class SupabaseRepository implements MatchRepository {
       avatarId: data.avatar_id as string,
       clubId: data.favorite_club_id as string | null,
       kit: data.preferred_kit as 'home' | 'away',
+      guest: false,
     };
   }
 
-  async saveMatch(m: MatchRecord): Promise<[number, number]> {
+  async saveMatch(m: MatchRecord): Promise<SaveResult> {
+    if (m.players.some((p) => p.guest)) throw new Error('Las partidas con invitados no se registran');
     const { data, error } = await this.admin.rpc('record_online_match', {
       payload: {
         match_id: m.matchId,
@@ -103,8 +113,11 @@ export class SupabaseRepository implements MatchRepository {
       },
     });
     if (error) throw new Error(`No se pudo guardar la partida: ${error.message}`);
-    const xp = data as { xp1: number; xp2: number };
-    return [xp.xp1 ?? 0, xp.xp2 ?? 0];
+    const r = data as { xp1: number; xp2: number; points1?: number; points2?: number; ranked?: boolean };
+    return {
+      xp: [r.xp1 ?? 0, r.xp2 ?? 0],
+      points: r.ranked ? [r.points1 ?? 0, r.points2 ?? 0] : null,
+    };
   }
 }
 
@@ -115,9 +128,14 @@ export class MemoryRepository implements MatchRepository {
   async getProfile(userId: string) {
     return this.profiles.get(userId) ?? null;
   }
-  async saveMatch(m: MatchRecord): Promise<[number, number]> {
+  async saveMatch(m: MatchRecord): Promise<SaveResult> {
+    if (m.players.some((p) => p.guest)) throw new Error('Las partidas con invitados no se registran');
     this.matches.push(m);
-    return [m.winner === 0 ? 30 : 10, m.winner === 1 ? 30 : 10];
+    const d = m.winner === null ? 0 : 16;
+    return {
+      xp: [m.winner === 0 ? 30 : 10, m.winner === 1 ? 30 : 10],
+      points: [m.winner === 0 ? d : -d, m.winner === 1 ? d : -d],
+    };
   }
 }
 

@@ -24,12 +24,36 @@ interface OnlineState {
 }
 
 let socket: GameSocket | null = null;
+/** Con qué identidad se abrió la conexión actual ("usuario:<id>" o "invitado"). */
+let socketIdentity: string | null = null;
+
+const GUEST_ID_KEY = 'pa.guestId';
+
+/** Identificador de invitado guardado en este dispositivo (permite reconectar a la partida). */
+export function guestId(): string {
+  try {
+    const saved = localStorage.getItem(GUEST_ID_KEY);
+    if (saved && /^[a-zA-Z0-9-]{16,64}$/.test(saved)) return saved;
+    const id = crypto.randomUUID();
+    localStorage.setItem(GUEST_ID_KEY, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+const currentIdentity = () => {
+  const p = useSession.getState().profile;
+  return p ? `usuario:${p.id}` : 'invitado';
+};
 let slowTimer: ReturnType<typeof setTimeout> | null = null;
 
 const ERRORS: Record<string, string> = {
   no_autenticado: 'Tu sesión venció. Volvé a iniciar sesión.',
   perfil_incompleto: 'Tu cuenta no tiene nombre de usuario.',
   error_servidor: 'El servidor tuvo un problema. Probá de nuevo.',
+  invitado_invalido: 'No se pudo entrar como invitado. Recargá la página.',
+  demasiados_invitados: 'Hay demasiadas partidas de invitado abiertas desde tu conexión. Cerrá alguna o creá una cuenta.',
 };
 
 export const onlineAvailable = () => GAME_SERVER_URL.length > 0;
@@ -47,11 +71,13 @@ export const useOnline = create<OnlineState>()((set, get) => ({
       set({ status: 'error', error: 'El servidor online todavía no está publicado.' });
       return;
     }
-    if (socket?.connected) {
+    const identity = currentIdentity();
+    if (socket?.connected && socketIdentity === identity) {
       set({ status: 'ready', error: null });
       return;
     }
     if (socket) socket.disconnect();
+    socketIdentity = identity;
     set({ status: 'connecting', error: null, slowStart: false });
     // Los servidores gratuitos "duermen" sin uso: el primer arranque puede tardar.
     if (slowTimer) clearTimeout(slowTimer);
@@ -66,6 +92,11 @@ export const useOnline = create<OnlineState>()((set, get) => ({
       reconnectionDelayMax: 4000,
       timeout: 60000,
       auth: (cb) => {
+        if (socketIdentity === 'invitado') {
+          const { guest } = useSession.getState();
+          cb({ guest: { guestId: guestId(), clubId: guest.clubId, kit: guest.preferredKit } });
+          return;
+        }
         void supabase()
           .auth.getSession()
           .then(({ data }) => cb({ token: data.session?.access_token ?? '' }));
@@ -119,7 +150,7 @@ export const useOnline = create<OnlineState>()((set, get) => ({
 
   joinQueue: () => {
     set({ searching: true, queueTimedOut: false, queue: null });
-    if (socket?.connected) socket.emit('queue:join');
+    if (socket?.connected && socketIdentity === currentIdentity()) socket.emit('queue:join');
     else get().connect();
   },
 
@@ -131,6 +162,7 @@ export const useOnline = create<OnlineState>()((set, get) => ({
   disconnect: () => {
     socket?.disconnect();
     socket = null;
+    socketIdentity = null;
     set({ status: 'idle', searching: false, queue: null, queueTimedOut: false });
   },
 }));

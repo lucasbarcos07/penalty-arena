@@ -21,7 +21,7 @@ test.describe('menú principal', () => {
       await expect(page.getByTestId(id)).toBeEnabled();
     }
     const locked: [string, number][] = [
-      ['btn-compete', 7], ['btn-leagues', 6], ['btn-fans', 5], ['btn-custom', 8],
+      ['btn-compete', 7], ['btn-leagues', 6], ['btn-custom', 8],
     ];
     for (const [id, stage] of locked) {
       const b = page.getByTestId(id);
@@ -216,12 +216,42 @@ test.describe('Etapa 4: bot y entrenamiento', () => {
   });
 });
 
-test.describe('Etapa 3: online', () => {
-  test('sin cuenta, JUGAR ONLINE pide iniciar sesión', async ({ page }) => {
+test.describe('Etapa 3 y 5: online', () => {
+  test('sin cuenta, JUGAR ONLINE avisa que no suma puntos y deja ir a registrarse', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('btn-online').click();
-    await expect(page.getByTestId('online-screen')).toContainText('necesitás una cuenta');
+    const warning = page.getByTestId('online-guest-warning');
+    await expect(warning).toContainText('no sumás puntos a la tabla general');
+    await expect(warning).toContainText('recompensas');
     await page.getByTestId('online-login').click();
     await expect(page.getByTestId('auth-screen')).toBeVisible();
+  });
+
+  test('sin cuenta se puede entrar como invitado', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-online').click();
+    await page.getByTestId('online-guest').click();
+    await expect(page.getByTestId('online-mode')).toContainText('Modo invitado');
+    const id = await page.evaluate(() => localStorage.getItem('pa.guestId'));
+    expect(id).toMatch(/^[a-zA-Z0-9-]{16,64}$/);
+    await page.getByRole('button', { name: 'CANCELAR' }).click();
+    await expect(page.getByTestId('main-menu')).toBeVisible();
+  });
+});
+
+test.describe('Etapa 5: tabla general y hinchadas', () => {
+  test('el menú abre la tabla general y se cambia a clubes', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-ranking').click();
+    await expect(page.getByTestId('ranking-screen')).toContainText('TABLA GENERAL');
+    await expect(page.getByTestId('ranking-screen')).toContainText('recompensas');
+    await page.getByTestId('tab-clubs').click();
+    await expect(page.getByTestId('ranking-screen')).toContainText('HINCHADAS');
+    await page.getByTestId('ranking-back').click();
+    await page.getByTestId('btn-fans').click();
+    await expect(page.getByTestId('tab-clubs')).toHaveAttribute('aria-selected', 'true');
+    // Sin desbordes en pantalla.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBe(false);
   });
 });
