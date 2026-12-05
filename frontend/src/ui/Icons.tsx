@@ -13,6 +13,7 @@ const paths = {
   user: <><circle cx="12" cy="8" r="4" {...P} /><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" {...P} /></>,
   crosshair: <><circle cx="12" cy="12" r="8" {...P} /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" {...P} /></>,
   bolt: <><path d="M13 2L4 14h7l-1 8 9-12h-7z" {...P} /></>,
+  bag: <><path d="M5 8h14l-1 13H6z" {...P} /><path d="M9 8V6a3 3 0 0 1 6 0v2" {...P} /></>,
   curve: <><path d="M4 20C6 8 14 4 20 4" {...P} /><circle cx="20" cy="4" r="2" fill="currentColor" /></>,
   glove: <><path d="M7 20v-7L5 9.5c-.6-1 .8-2 1.6-1.2L8 10V4.5c0-1.4 2-1.4 2 0V9V3.5c0-1.4 2-1.4 2 0V9V4.5c0-1.4 2-1.4 2 0V10V6.5c0-1.4 2-1.4 2 0V14c0 3.3-2 6-5 6z" {...P} /></>,
   gear: <><circle cx="12" cy="12" r="3" {...P} /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" {...P} /></>,

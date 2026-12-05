@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { KICK_TIME, simulatePenalty } from '@pa/game-engine';
-import { DEFAULT_LOOK, type MatchSnapshot } from '@pa/shared';
+import { DEFAULT_GEAR, DEFAULT_LOOK, type MatchSnapshot } from '@pa/shared';
 import { live } from './live';
 import { AUTO_DIVE_TIME, humanKeeps, onlineSender, useGame } from './store';
 
 const players: MatchSnapshot['players'] = [
-  { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK, titles: 0 },
-  { userId: 'u2', username: 'Beto', avatarId: 'a02', clubId: 'nacional', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK, titles: 0 },
+  { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK, titles: 0, gear: DEFAULT_GEAR },
+  { userId: 'u2', username: 'Beto', avatarId: 'a02', clubId: 'nacional', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK, titles: 0, gear: DEFAULT_GEAR },
 ];
 
 function snap(over: Partial<MatchSnapshot> = {}): MatchSnapshot {
@@ -118,7 +118,7 @@ describe('partida online en el cliente', () => {
     useGame.getState().applyOnlineSnapshot(snap());
     useGame.getState().setOpponentConnected(false, 30);
     expect(useGame.getState().online?.opponentAway?.graceSeconds).toBe(30);
-    useGame.getState().onlineEnded({ matchId: 'm1', winner: 0, reason: 'desconexion', score: [0, 0], xp: [30, 10], saved: true, points: [16, -16] });
+    useGame.getState().onlineEnded({ matchId: 'm1', winner: 0, reason: 'desconexion', score: [0, 0], xp: [30, 10], saved: true, points: [16, -16], coins: [10, 4] });
     const s = useGame.getState();
     expect(s.phase).toBe('finished');
     expect(s.online?.ended?.reason).toBe('desconexion');

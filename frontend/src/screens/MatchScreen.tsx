@@ -376,7 +376,7 @@ export function MatchScreen() {
             {online.ended.reason === 'abandono' && 'La partida terminó por abandono. '}
             {online.ended.reason === 'desconexion' && 'La partida terminó por desconexión. '}
             {online.ended.saved
-              ? `Partida registrada · +${online.ended.xp[online.you]} XP${online.ended.points ? ` · ${formatPoints(online.ended.points[online.you])} pts de ranking` : ' · sin puntos de ranking (ya jugaron 3 partidas con puntos hoy)'}`
+              ? `Partida registrada · +${online.ended.xp[online.you]} XP${online.ended.points ? ` · ${formatPoints(online.ended.points[online.you])} pts de ranking` : ' · sin puntos de ranking (ya jugaron 3 partidas con puntos hoy)'}${online.ended.coins ? (online.ended.coins[online.you] > 0 ? ` · +${online.ended.coins[online.you]} monedas` : ' · tope diario de monedas alcanzado') : ''}`
               : online.ranked
                 ? 'Esta partida no se registró.'
                 : 'Partida amistosa con invitado: no suma puntos ni estadísticas.'}

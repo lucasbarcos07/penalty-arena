@@ -13,6 +13,8 @@ import { OnlineScreen } from '../screens/OnlineScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { RankingScreen } from '../screens/RankingScreen';
 import { SettingsModal } from '../screens/SettingsModal';
+import { ShopScreen } from '../screens/ShopScreen';
+import { DailyBonusToast } from '../screens/DailyBonusToast';
 import { SetupScreen } from '../screens/SetupScreen';
 import { TrainingScreen } from '../screens/TrainingScreen';
 
@@ -47,8 +49,10 @@ export function App() {
         {screen === 'profile' && <ProfileScreen />}
         {screen === 'ranking' && <RankingScreen />}
         {screen === 'character' && <CharacterScreen />}
+        {screen === 'shop' && <ShopScreen />}
         <SettingsModal />
         <AwardsModal />
+        <DailyBonusToast />
       </div>
     </div>
   );

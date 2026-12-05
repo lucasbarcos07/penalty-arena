@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Server, type Socket } from 'socket.io';
-import { CLUBS, GUEST_ID_RE, guestName, lookFromSeed, type ClientToServer, type ServerToClient } from '@pa/shared';
+import { CLUBS, DEFAULT_GEAR, GUEST_ID_RE, guestName, lookFromSeed, type ClientToServer, type ServerToClient } from '@pa/shared';
 import type { ServerConfig } from './config';
 import type { AuthVerifier, MatchRepository, PlayerProfile } from './repo';
 import { Room } from './room';
@@ -133,6 +133,7 @@ export function createGameServer(cfg: ServerConfig, verifier: AuthVerifier, repo
           guest: true,
           look: lookFromSeed(g.guestId),
           titles: 0,
+          gear: DEFAULT_GEAR,
         };
         socket.data.guestIp = ip;
         return next();

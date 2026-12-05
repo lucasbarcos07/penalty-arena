@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { sanitizeLook, type DiveDecision, type EndReason, type OnlineOutcome, type PlayerLook, type ShotDecision } from '@pa/shared';
+import { sanitizeGear, sanitizeLook, type PlayerGear, type DiveDecision, type EndReason, type OnlineOutcome, type PlayerLook, type ShotDecision } from '@pa/shared';
 
 export interface PlayerProfile {
   userId: string;
@@ -12,12 +12,14 @@ export interface PlayerProfile {
   look: PlayerLook;
   /** Temporadas ganadas. */
   titles: number;
+  gear: PlayerGear;
 }
 
 export interface SaveResult {
   xp: [number, number];
   /** Puntos de ranking de cada jugador (null si la partida no sumó puntos). */
   points: [number, number] | null;
+  coins: [number, number] | null;
 }
 
 export interface KickLog {
@@ -75,7 +77,7 @@ export class SupabaseRepository implements MatchRepository {
   async getProfile(userId: string): Promise<PlayerProfile | null> {
     const { data, error } = await this.admin
       .from('profiles')
-      .select('id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name,player_statistics(season_titles)')
+      .select('id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name,equipped_kit,equipped_boots,equipped_celebration,equipped_ball,player_statistics(season_titles)')
       .eq('id', userId)
       .maybeSingle();
     if (error || !data) return null;
@@ -83,6 +85,12 @@ export class SupabaseRepository implements MatchRepository {
     const titles = (Array.isArray(st) ? st[0]?.season_titles : st?.season_titles) ?? 0;
     return {
       titles,
+      gear: sanitizeGear({
+        kit: data.equipped_kit as string | null,
+        boots: data.equipped_boots as string | null,
+        celebration: data.equipped_celebration as string | null,
+        ball: data.equipped_ball as string | null,
+      }),
       userId: data.id as string,
       username: data.username as string | null,
       avatarId: data.avatar_id as string,
@@ -125,10 +133,11 @@ export class SupabaseRepository implements MatchRepository {
       },
     });
     if (error) throw new Error(`No se pudo guardar la partida: ${error.message}`);
-    const r = data as { xp1: number; xp2: number; points1?: number; points2?: number; ranked?: boolean };
+    const r = data as { xp1: number; xp2: number; points1?: number; points2?: number; coins1?: number; coins2?: number; ranked?: boolean };
     return {
       xp: [r.xp1 ?? 0, r.xp2 ?? 0],
       points: r.ranked ? [r.points1 ?? 0, r.points2 ?? 0] : null,
+      coins: r.ranked ? [r.coins1 ?? 0, r.coins2 ?? 0] : null,
     };
   }
 }
@@ -147,6 +156,7 @@ export class MemoryRepository implements MatchRepository {
     return {
       xp: [m.winner === 0 ? 30 : 10, m.winner === 1 ? 30 : 10],
       points: [m.winner === 0 ? d : -d, m.winner === 1 ? d : -d],
+      coins: [m.winner === 0 ? 10 : 4, m.winner === 1 ? 10 : 4],
     };
   }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BOT_LEVELS, levelFromSkill, type BotLevel, type PlayerIndex } from '@pa/game-engine';
-import { getClub, resolveKits } from '@pa/shared';
-import { myClubChoice, profileLook, useSession } from '../auth/session';
+import { getClub, resolveKits, shopItemOfKind } from '@pa/shared';
+import { myClubChoice, profileGear, profileLook, useSession } from '../auth/session';
 import { LEVEL_LABEL, loadBotProfile } from '../bot/botProfile';
 import { ClubPickerField } from '../clubs/ClubPicker';
 import { useClubs } from '../clubs/clubsStore';
@@ -29,7 +29,8 @@ export function SetupScreen() {
   const c0 = byId(clubs[0]) ?? getClub(clubs[0]);
   const c1 = byId(clubs[1]) ?? getClub(clubs[1]);
   const kit0Kind = clubs[0] === choice.clubId ? choice.kit : 'home';
-  const kits = resolveKits({ ...c0, home: c0[kit0Kind] }, c1);
+  const special = shopItemOfKind(session.profile?.equipped_kit, 'kit');
+  const kits = resolveKits({ ...c0, home: special?.design ?? c0[kit0Kind] }, c1);
 
   const start = () =>
     startMatch({
@@ -43,6 +44,7 @@ export function SetupScreen() {
       userId: session.profile?.id ?? null,
       looks: [profileLook(session.profile), null],
       titles: [session.stats?.season_titles ?? 0, 0],
+      gear: [profileGear(session.profile), null],
     });
 
   const player = (i: 0 | 1) => (
@@ -71,7 +73,9 @@ export function SetupScreen() {
         <span>
           {i === 1 && kits.visitorUsesAway
             ? 'Usa la camiseta alternativa (colores parecidos al rival)'
-            : i === 0 && kit0Kind === 'away'
+            : i === 0 && special
+              ? `Camiseta especial: ${special.name}`
+              : i === 0 && kit0Kind === 'away'
               ? 'Camiseta alternativa (tu elección)'
               : 'Camiseta titular'}
         </span>

@@ -282,3 +282,17 @@ test.describe('Sonido', () => {
     await expect(page.getByTestId('sound-toggle')).toHaveText('SONIDO APAGADO');
   });
 });
+
+test.describe('Tienda', () => {
+  test('se puede ver el catálogo sin cuenta y pide iniciar sesión para comprar', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-shop').click();
+    await expect(page.getByTestId('shop-screen')).toContainText('TIENDA');
+    await expect(page.getByTestId('shop-item-kit-dorada')).toBeVisible();
+    await page.getByTestId('shop-tab-celebration').click();
+    await page.getByTestId('shop-item-cel-avion').click();
+    await expect(page.getByTestId('shop-screen')).toContainText('El avioncito');
+    await page.getByTestId('shop-login').click();
+    await expect(page.getByTestId('auth-screen')).toBeVisible();
+  });
+});

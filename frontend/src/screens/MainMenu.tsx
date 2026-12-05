@@ -20,6 +20,7 @@ const I = {
   profile: <Icon name="user" />,
   gear: <Icon name="gear" />,
   bolt: <Icon name="bolt" />,
+  shop: <Icon name="bag" />,
 };
 
 function ProfileCard() {
@@ -94,13 +95,14 @@ export function MainMenu() {
           <MenuButton icon={I.bolt} label="COMPETIR" stage={7} testId="btn-compete" />
           <MenuButton icon={I.league} label="LIGAS" stage={6} testId="btn-leagues" />
           <MenuButton icon={I.fans} label="HINCHADAS" sub="Ranking de clubes por puntos" onClick={() => openRanking('clubs')} testId="btn-fans" />
+          <MenuButton icon={I.shop} label="TIENDA" sub="Camisetas, botines, festejos y más" onClick={() => goTo('shop')} testId="btn-shop" />
           <MenuButton icon={I.custom} label="TU JUGADOR" sub={profile ? 'Piel, peinado y nombre' : 'Iniciá sesión para crearlo'} onClick={() => openCharacter('menu')} testId="btn-custom" />
           <MenuButton icon={I.gear} label="AJUSTES" sub="Gráficos y sonido" onClick={() => setSettingsOpen(true)} testId="btn-settings" />
         </div>
       </nav>
 
       <footer className="menu__footer">
-        <span>Versión 0.5 · Etapas 1 a 5</span>
+        <span>Versión 0.8 · Etapas 1 a 5, temporadas y tienda</span>
         <span>Escudos y camisetas: diseños originales inspirados en los colores de cada club. No son oficiales.</span>
       </footer>
     </div>

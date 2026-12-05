@@ -3,6 +3,8 @@
 export interface LookOption {
   id: string;
   label: string;
+  /** Si existe, se compra en la tienda con este artículo. */
+  shopId?: string;
 }
 
 export interface ColorOption extends LookOption {
@@ -26,6 +28,8 @@ export const HAIR_STYLES: readonly LookOption[] = [
   { id: 'cresta', label: 'Cresta' },
   { id: 'rodete', label: 'Rodete' },
   { id: 'pelado', label: 'Pelado' },
+  { id: 'afro', label: 'Afro', shopId: 'hair-afro' },
+  { id: 'trenzas', label: 'Trenzas', shopId: 'hair-trenzas' },
 ];
 
 export const HAIR_COLORS: readonly ColorOption[] = [
@@ -37,6 +41,9 @@ export const HAIR_COLORS: readonly ColorOption[] = [
   { id: 'canoso', label: 'Canoso', color: '#c9c6c0' },
   { id: 'platinado', label: 'Platinado', color: '#efe9da' },
   { id: 'celeste', label: 'Teñido celeste', color: '#59c3ff' },
+  { id: 'dorado', label: 'Teñido dorado', color: '#e3b23c', shopId: 'hair-dorado' },
+  { id: 'rosa', label: 'Teñido rosa', color: '#ff5fa2', shopId: 'hair-rosa' },
+  { id: 'verde', label: 'Teñido verde', color: '#3ddc84', shopId: 'hair-verde' },
 ];
 
 export interface PlayerLook {
@@ -80,6 +87,7 @@ export function lookFromSeed(seed: string): PlayerLook {
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
   const pick = <T>(list: readonly T[], shift: number) => list[((h >>> shift) & 0xffff) % list.length]!;
   // Los teñidos llamativos quedan solo para quien los elige.
-  const natural = HAIR_COLORS.filter((c) => c.id !== 'celeste' && c.id !== 'platinado');
-  return { skin: pick(SKIN_TONES, 0).id, hairStyle: pick(HAIR_STYLES, 5).id, hairColor: pick(natural, 11).id, shirtName: null };
+  const natural = HAIR_COLORS.filter((c) => !c.shopId && c.id !== 'celeste' && c.id !== 'platinado');
+  const freeStyles = HAIR_STYLES.filter((o) => !o.shopId);
+  return { skin: pick(SKIN_TONES, 0).id, hairStyle: pick(freeStyles, 5).id, hairColor: pick(natural, 11).id, shirtName: null };
 }

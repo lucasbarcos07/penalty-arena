@@ -20,6 +20,10 @@ import {
   type ShotOutcome,
 } from '@pa/game-engine';
 import {
+  DEFAULT_GEAR,
+  sanitizeGear,
+  shopItemOfKind,
+  type PlayerGear,
   lookFromSeed,
   sanitizeLook,
   type PlayerLook,
@@ -42,7 +46,7 @@ import { drillInfo, drillSetup, judgeDrill, type DrillType, type DrillVerdict } 
 import { PRACTICE_OPPONENT_KIT, pickKeeperKit } from './kitUtils';
 import { live, resetLiveForKick } from './live';
 
-export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training' | 'online' | 'ranking' | 'character';
+export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training' | 'online' | 'ranking' | 'character' | 'shop';
 export type RankingTab = 'players' | 'clubs' | 'champions';
 export type Mode = 'local' | 'practice' | 'bot' | 'online';
 export type Phase = 'intro' | 'aim' | 'wait' | 'handoff' | 'live' | 'result' | 'finished';
@@ -58,6 +62,13 @@ export interface Side {
   shirtName: string;
   /** Temporadas ganadas (estrellas sobre el escudo). */
   titles: number;
+  /** Artículos de la tienda que lleva puestos. */
+  gear: PlayerGear;
+}
+
+/** Camiseta especial de la tienda, si el jugador tiene una equipada. */
+function specialKit(gear: PlayerGear | null | undefined): KitDesign | null {
+  return shopItemOfKind(gear?.kit, 'kit')?.design ?? null;
 }
 
 /** Nombre para la camiseta: el elegido por el jugador o, si no, su nombre (máx. 12 letras). */
@@ -65,9 +76,9 @@ export function shirtNameFor(look: PlayerLook, name: string): string {
   return (look.shirtName ?? name).trim().slice(0, 12);
 }
 
-function withLook(name: string, look: PlayerLook | null | undefined, seed: string, titles = 0) {
+function withLook(name: string, look: PlayerLook | null | undefined, seed: string, titles = 0, gear: PlayerGear | null = null) {
   const l = look ? sanitizeLook(look) : lookFromSeed(seed);
-  return { look: l, shirtName: shirtNameFor(l, name), titles: Math.max(0, Math.floor(titles)) };
+  return { look: l, shirtName: shirtNameFor(l, name), titles: Math.max(0, Math.floor(titles)), gear: sanitizeGear(gear ?? DEFAULT_GEAR) };
 }
 
 export interface PracticeStats {
@@ -95,6 +106,8 @@ export interface StartOptions {
   looks?: [PlayerLook | null, PlayerLook | null];
   /** Temporadas ganadas por cada jugador. */
   titles?: [number, number];
+  /** Artículos de la tienda de cada jugador. */
+  gear?: [PlayerGear | null, PlayerGear | null];
 }
 
 export const PRE_RUN_LOCAL = -0.9;
@@ -270,7 +283,7 @@ export const useGame = create<GameState>()((set, get) => ({
   startMatch: (opts) => {
     lastStart = opts;
     const club0 = findClub(opts.clubIds[0]);
-    const kit0 = opts.preferredKit === 'away' ? club0.away : club0.home;
+    const kit0 = specialKit(opts.gear?.[0]) ?? (opts.preferredKit === 'away' ? club0.away : club0.home);
     let sides: [Side, Side];
     let visitorUsesAway = false;
     let bot: GameState['bot'] = null;
@@ -283,20 +296,20 @@ export const useGame = create<GameState>()((set, get) => ({
       visitorUsesAway = kits.visitorUsesAway;
       const keeperKit = pickKeeperKit([kits.local, kits.visitor]);
       sides = [
-        { name: opts.names[0], club: club0, kit: kits.local, keeperKit, ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`, opts.titles?.[0]) },
+        { name: opts.names[0], club: club0, kit: kits.local, keeperKit, ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`, opts.titles?.[0], opts.gear?.[0]) },
         {
           name: opts.names[1],
           club: club1,
           kit: kits.visitor,
           keeperKit,
-          ...withLook(opts.names[1], opts.looks?.[1], `p1-${opts.names[1]}-${club1.id}`, opts.titles?.[1]),
+          ...withLook(opts.names[1], opts.looks?.[1], `p1-${opts.names[1]}-${club1.id}`, opts.titles?.[1], opts.gear?.[1]),
           ...(opts.mode === 'bot' ? { shirtName: 'BOT' } : {}),
         },
       ];
     } else {
       const opponentKit = drill === 'saves' ? PRACTICE_OPPONENT_KIT : PRACTICE_OPPONENT_KIT;
       sides = [
-        { name: opts.names[0], club: club0, kit: kit0, keeperKit: pickKeeperKit([kit0, opponentKit]), ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`, opts.titles?.[0]) },
+        { name: opts.names[0], club: club0, kit: kit0, keeperKit: pickKeeperKit([kit0, opponentKit]), ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`, opts.titles?.[0], opts.gear?.[0]) },
         {
           name: drill === 'saves' ? 'Bot pateador' : 'Arquero básico',
           club: null,
@@ -504,11 +517,13 @@ export const useGame = create<GameState>()((set, get) => ({
     if (isNewMatch) {
       const c0 = findClub(snap.players[0].clubId ?? 'penarol');
       const c1 = findClub(snap.players[1].clubId ?? 'nacional');
-      const kits = resolveKits({ ...c0, home: c0[snap.players[0].kit] }, { ...c1, home: c1[snap.players[1].kit], away: c1.home === c1[snap.players[1].kit] ? c1.away : c1.home });
+      const k0 = specialKit(snap.players[0].gear) ?? c0[snap.players[0].kit];
+      const k1 = specialKit(snap.players[1].gear) ?? c1[snap.players[1].kit];
+      const kits = resolveKits({ ...c0, home: k0 }, { ...c1, home: k1, away: k1 === c1.home ? c1.away : c1.home });
       const keeperKit = pickKeeperKit([kits.local, kits.visitor]);
       sides = [
-        { name: snap.players[0].username, club: c0, kit: kits.local, keeperKit, ...withLook(snap.players[0].username, snap.players[0].look, snap.players[0].userId, snap.players[0].titles) },
-        { name: snap.players[1].username, club: c1, kit: kits.visitor, keeperKit, ...withLook(snap.players[1].username, snap.players[1].look, snap.players[1].userId, snap.players[1].titles) },
+        { name: snap.players[0].username, club: c0, kit: kits.local, keeperKit, ...withLook(snap.players[0].username, snap.players[0].look, snap.players[0].userId, snap.players[0].titles, snap.players[0].gear) },
+        { name: snap.players[1].username, club: c1, kit: kits.visitor, keeperKit, ...withLook(snap.players[1].username, snap.players[1].look, snap.players[1].userId, snap.players[1].titles, snap.players[1].gear) },
       ];
     }
     const prev = s.online;

@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
-import { sanitizeLook, type PlayerLook } from '@pa/shared';
+import { sanitizeGear, sanitizeLook, type PlayerGear, type PlayerLook } from '@pa/shared';
 import { authErrorMessage, supabase } from '../lib/supabase';
 
 export interface Profile {
@@ -13,7 +13,19 @@ export interface Profile {
   hair_style: string;
   hair_color: string;
   shirt_name: string | null;
+  equipped_kit: string | null;
+  equipped_boots: string | null;
+  equipped_celebration: string | null;
+  equipped_ball: string | null;
 }
+
+/** Artículos de la tienda equipados en el perfil. */
+export function profileGear(p: Profile | null): PlayerGear | null {
+  if (!p) return null;
+  return sanitizeGear({ kit: p.equipped_kit, boots: p.equipped_boots, celebration: p.equipped_celebration, ball: p.equipped_ball });
+}
+
+export type EquipSlot = 'kit' | 'boots' | 'celebration' | 'ball';
 
 /** Apariencia del personaje guardada en el perfil. */
 export function profileLook(p: Profile | null): PlayerLook | null {
@@ -77,8 +89,15 @@ interface SessionState {
   signUp: (username: string, password: string) => Promise<Result>;
   updatePassword: (password: string) => Promise<Result>;
   signOut: () => Promise<void>;
-  updateProfile: (patch: Partial<Pick<Profile, 'username' | 'avatar_id' | 'favorite_club_id' | 'preferred_kit' | 'skin_tone' | 'hair_style' | 'hair_color' | 'shirt_name'>>) => Promise<Result>;
+  updateProfile: (patch: Partial<Pick<Profile, 'username' | 'avatar_id' | 'favorite_club_id' | 'preferred_kit' | 'skin_tone' | 'hair_style' | 'hair_color' | 'shirt_name' | 'equipped_kit' | 'equipped_boots' | 'equipped_celebration' | 'equipped_ball'>>) => Promise<Result>;
   usernameAvailable: (name: string) => Promise<boolean>;
+  /** Artículos comprados (identificadores de la tienda). */
+  inventory: string[];
+  /** Monedas recibidas hoy por entrar (para mostrar el aviso), o null. */
+  dailyBonus: number | null;
+  dismissDailyBonus: () => void;
+  buyItem: (id: string) => Promise<Result>;
+  equip: (slot: EquipSlot, id: string | null) => Promise<Result>;
   setGuest: (patch: Partial<GuestPrefs>) => void;
 }
 
@@ -95,7 +114,8 @@ export function usernameToEmail(username: string): string {
 export const USERNAME_RE = /^[a-zA-Z0-9_]{3,16}$/;
 
 let initialized = false;
-const PROFILE_COLS = 'id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name';
+const dailyChecked = new Set<string>();
+const PROFILE_COLS = 'id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name,equipped_kit,equipped_boots,equipped_celebration,equipped_ball';
 
 export const useSession = create<SessionState>()((set, get) => ({
   ready: false,
@@ -103,6 +123,9 @@ export const useSession = create<SessionState>()((set, get) => ({
   profile: null,
   stats: null,
   guest: loadGuest(),
+  inventory: [],
+  dailyBonus: null,
+  dismissDailyBonus: () => set({ dailyBonus: null }),
 
   init: async () => {
     if (initialized) return;
@@ -111,7 +134,7 @@ export const useSession = create<SessionState>()((set, get) => ({
     sb.auth.onAuthStateChange((event, session) => {
       set({ session });
       if (session) void get().refresh();
-      else set({ profile: null, stats: null });
+      else set({ profile: null, stats: null, inventory: [], dailyBonus: null });
     });
     try {
       const { data } = await sb.auth.getSession();
@@ -126,8 +149,9 @@ export const useSession = create<SessionState>()((set, get) => ({
     const uid = get().session?.user.id;
     if (!uid) return;
     const sb = supabase();
-    const [p, st] = await Promise.all([
+    const [p, st, inv] = await Promise.all([
       sb.from('profiles').select(PROFILE_COLS).eq('id', uid).maybeSingle(),
+      sb.from('inventory').select('item_id').eq('user_id', uid),
       sb
         .from('player_statistics')
         .select('level,experience,matches_played,wins,losses,goals,shots,saves,shots_faced,ranking_points,ranked_matches,coins,season_titles')
@@ -135,7 +159,21 @@ export const useSession = create<SessionState>()((set, get) => ({
         .maybeSingle(),
     ]);
     const profile = (p.data as Profile | null) ?? null;
-    set({ profile, stats: (st.data as PlayerStats | null) ?? null });
+    set({
+      profile,
+      stats: (st.data as PlayerStats | null) ?? null,
+      inventory: ((inv.data as { item_id: string }[] | null) ?? []).map((r) => r.item_id),
+    });
+    // Premio por entrar cada día (lo decide la base de datos; una vez por día).
+    if (profile?.username && !dailyChecked.has(uid)) {
+      dailyChecked.add(uid);
+      const { data } = await sb.rpc('claim_daily_bonus');
+      const r = data as { granted?: boolean; amount?: number; coins?: number } | null;
+      if (r?.granted) {
+        const stats = get().stats;
+        set({ dailyBonus: r.amount ?? 20, stats: stats ? { ...stats, coins: r.coins ?? stats.coins } : stats });
+      }
+    }
     // Si el invitado ya había elegido club y la cuenta no tiene, se lo pasamos.
     const g = get().guest;
     if (profile && !profile.favorite_club_id && g.clubId) {
@@ -204,10 +242,33 @@ export const useSession = create<SessionState>()((set, get) => ({
       .single();
     if (error) {
       if (error.code === '23505') return { ok: false, error: 'Ese nombre de usuario ya está en uso.' };
+      if (error.message.includes('no_comprado')) return { ok: false, error: 'Primero tenés que comprarlo en la tienda.' };
       return { ok: false, error: authErrorMessage(error) };
     }
     set({ profile: data as Profile });
     return { ok: true };
+  },
+
+  buyItem: async (id) => {
+    if (!get().session) return { ok: false, error: 'Tenés que iniciar sesión.' };
+    const { data, error } = await supabase().rpc('buy_item', { p_item: id });
+    if (error) {
+      const m = error.message;
+      if (m.includes('monedas_insuficientes')) return { ok: false, error: 'No te alcanzan las monedas.' };
+      if (m.includes('ya_comprado')) return { ok: false, error: 'Ya lo tenés.' };
+      if (m.includes('articulo_invalido')) return { ok: false, error: 'Ese artículo ya no está a la venta.' };
+      return { ok: false, error: authErrorMessage(error) };
+    }
+    const r = data as { coins: number; item: string };
+    const stats = get().stats;
+    set({ inventory: [...get().inventory, r.item], stats: stats ? { ...stats, coins: r.coins } : stats });
+    return { ok: true };
+  },
+
+  equip: async (slot, id) => {
+    const col = `equipped_${slot}` as const;
+    const r = await get().updateProfile({ [col]: id } as Partial<Profile>);
+    return r;
   },
 
   usernameAvailable: async (name) => {

@@ -19,7 +19,8 @@ export function CharacterScreen() {
   const goTo = useGame((s) => s.goTo);
   const returnTo = useGame((s) => s.characterReturn);
   const session = useSession();
-  const { profile } = session;
+  const { profile, inventory } = session;
+  const locked = (shopId?: string) => !!shopId && !inventory.includes(shopId);
   const choice = myClubChoice(session);
   const club = useClubs((s) => s.byId(choice.clubId)) ?? getClub('penarol');
   const kit = choice.kit === 'away' ? club.away : club.home;
@@ -140,10 +141,11 @@ export function CharacterScreen() {
                     type="button"
                     role="radio"
                     aria-checked={look.hairStyle === o.id}
-                    className={`pick-chip ${look.hairStyle === o.id ? 'is-active' : ''}`}
-                    onClick={() => set({ hairStyle: o.id })}
+                    className={`pick-chip ${look.hairStyle === o.id ? 'is-active' : ''} ${locked(o.shopId) ? 'is-locked' : ''}`}
+                    onClick={() => (locked(o.shopId) ? setMessage({ ok: false, text: `${o.label} se consigue en la TIENDA.` }) : set({ hairStyle: o.id }))}
                     data-testid={`hair-${o.id}`}
                   >
+                    {locked(o.shopId) && <span aria-label="Bloqueado">🔒 </span>}
                     {o.label}
                   </button>
                 ))}
@@ -161,9 +163,9 @@ export function CharacterScreen() {
                     aria-checked={look.hairColor === o.id}
                     aria-label={o.label}
                     title={o.label}
-                    className={`swatch ${look.hairColor === o.id ? 'is-active' : ''}`}
+                    className={`swatch ${look.hairColor === o.id ? 'is-active' : ''} ${locked(o.shopId) ? 'is-locked' : ''}`}
                     style={{ background: o.color }}
-                    onClick={() => set({ hairColor: o.id })}
+                    onClick={() => (locked(o.shopId) ? setMessage({ ok: false, text: `${o.label} se consigue en la TIENDA.` }) : set({ hairColor: o.id }))}
                     data-testid={`haircolor-${o.id}`}
                   />
                 ))}
@@ -173,6 +175,12 @@ export function CharacterScreen() {
             {message && (
               <p className={message.ok ? 'form-ok' : 'form-error'} role={message.ok ? 'status' : 'alert'} data-testid="character-message">
                 {message.text}
+                {message.text.includes('TIENDA') && (
+                  <>
+                    {' '}
+                    <button type="button" className="link-btn" onClick={() => goTo('shop')}>Ir a la tienda</button>
+                  </>
+                )}
               </p>
             )}
             <div className="setup__actions">

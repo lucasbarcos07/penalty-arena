@@ -1,4 +1,5 @@
 import type { PlayerLook } from './look';
+import type { PlayerGear } from './shop';
 /**
  * Protocolo Socket.IO de PENALTY ARENA (Etapa 3).
  * Tipos compartidos por el servidor (backend/) y el cliente (frontend/).
@@ -33,6 +34,8 @@ export interface OnlinePlayer {
   look: PlayerLook;
   /** Temporadas ganadas (estrellas sobre el escudo). */
   titles: number;
+  /** Artículos de la tienda que lleva puestos. */
+  gear: PlayerGear;
 }
 
 export interface OnlineKick {
@@ -94,6 +97,8 @@ export interface EndedEvent {
   saved: boolean;
   /** Puntos de ranking ganados o perdidos por cada jugador (null si no hubo puntos). */
   points: [number, number] | null;
+  /** Monedas ganadas por cada jugador (null si la partida no suma). */
+  coins: [number, number] | null;
 }
 
 export interface QueueStatus {

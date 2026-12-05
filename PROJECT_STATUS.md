@@ -13,7 +13,7 @@
 | 5 | Tabla general, hinchadas, puntuación colectiva, online sin cuenta | ✅ Terminada (recompensas: a definir) |
 | 6 | Ligas, ascensos y descensos, ciclos de 72 h | — |
 | 7 | Torneos, temporadas, campeones | 🟡 Temporadas y recompensas listas; torneos pendientes |
-| 8 | Monedas, inventario, personalización | — |
+| 8 | Monedas, inventario, personalización | ✅ Tienda, monedas e inventario listos |
 | 9 | Publicidad, panel de administración | — |
 | 10 | Seguridad, optimización, pruebas, lanzamiento | — |
 
@@ -21,6 +21,14 @@
 - Servidor de partidas: https://penalty-arena-server.onrender.com (Render, plan gratuito; se duerme tras 15 min sin uso y tarda ~1 min en despertar). Salud: `/health`.
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
+
+## Tienda y monedas (Etapa 8)
+- **Monedas**: 10 por victoria y 4 por derrota en partidas online con puntos (tope 100 por día, hora de Uruguay), 20 por entrar cada día (aviso al entrar) y premios de temporada (2.º a 5.º). Cada movimiento queda en `coin_transactions`. Al final de cada partida online se muestran las monedas ganadas.
+- **Tienda** (menú TIENDA): 24 artículos cosméticos con diseños originales: 6 camisetas especiales (reemplazan la del club en tus partidos y online; el escudo sigue siendo el de tu club), 5 botines, 4 festejos de gol (avioncito, de rodillas, saludo, bailecito), 4 pelotas (se usa la del que patea), 2 peinados y 3 colores de pelo. Vista 3D para probarse cada artículo antes de comprar, confirmación de compra y botón EQUIPAR / QUITAR. En "Tu jugador", los peinados y colores pagos aparecen con candado.
+- **Seguridad**: comprar (`buy_item`) y cobrar el premio diario (`claim_daily_bonus`) son funciones de la base de datos que solo actúan sobre el usuario conectado y validan saldo y propiedad en una sola transacción (el aviso del asesor de Supabase sobre estas dos funciones es esperado). Un disparador impide equipar o usar algo que no compraste. Nadie puede editar sus monedas (probado).
+- El rival online ve tu camiseta especial, botines, festejo y pelota.
+- Catálogo en `shared/src/shop.ts` y tabla `shop_items` con los mismos identificadores; `inventory`, columnas `equipped_*` en `profiles`.
+- Probado en la base de datos (transacción revertida): monedas por partida y límite por pareja, premio diario una sola vez, compra sin saldo rechazada, recompra rechazada, equipar sin comprar rechazado, compra y equipado correctos.
 
 ## Temporadas y recompensas (Etapa 7, parte 1)
 - **Temporadas de 3 días**, de 00:00 a 00:00 de Uruguay. La temporada 1 empezó el 5/12/2026 (las partidas con puntos de ese día cuentan). La tabla general es la de la temporada en curso: todos arrancan con 1000 puntos.
@@ -141,4 +149,4 @@
 - La balanza de dificultad (alcance del arquero, desvío por potencia) quedó calibrada a ~80 % de goles contra el arquero básico. Se revisará con pruebas de jugadores reales.
 
 ## Próximo paso
-**Siguiente**: tienda para canjear monedas (Etapa 8), torneos (resto de la Etapa 7) o ligas (Etapa 6).
+**Siguiente**: torneos (resto de la Etapa 7), ligas (Etapa 6), o publicidad y panel de administración (Etapa 9).

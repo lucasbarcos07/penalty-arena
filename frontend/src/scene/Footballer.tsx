@@ -25,6 +25,8 @@ interface Props {
   look?: PlayerLook;
   /** Estrellas de campeón sobre el escudo de la camiseta. */
   stars?: number;
+  /** Colores de botines de la tienda (si no, negros). */
+  boots?: { color: string; accent: string } | null;
   refs: BodyRefs;
   keeper?: boolean;
   shadows: boolean;
@@ -158,6 +160,27 @@ function hairGeometry(style: string): THREE.BufferGeometry | null {
       parts.push(new THREE.TorusGeometry(0.03, 0.01, 6, 12).rotateX(0.9).translate(0, R * 0.86, -R * 0.55));
       break;
     }
+    case 'afro': {
+      parts.push(cap(R * 1.06, 1.5, -0.45));
+      parts.push(new THREE.SphereGeometry(R * 1.55, 28, 20).scale(1.08, 0.92, 1.04).translate(0, R * 0.62, -R * 0.12));
+      break;
+    }
+    case 'trenzas': {
+      parts.push(cap(R * 1.02, 1.42, -0.5));
+      // Trenzas pegadas (del frente a la nuca) y colita atrás.
+      for (let i = -3; i <= 3; i++) {
+        const x = i * R * 0.24;
+        const len = Math.sqrt(Math.max(0, 1 - (x / R) ** 2)) * R * 1.75;
+        parts.push(
+          new THREE.CapsuleGeometry(0.012, len, 3, 6)
+            .rotateX(Math.PI / 2 - 0.25)
+            .translate(x, R * 0.78 * Math.sqrt(Math.max(0.15, 1 - (x / R) ** 2)), -R * 0.12),
+        );
+      }
+      parts.push(new THREE.SphereGeometry(0.03, 10, 8).translate(0, R * 0.1, -R * 1.02));
+      for (let j = 0; j < 4; j++) parts.push(new THREE.SphereGeometry(0.022 - j * 0.002, 8, 6).translate(0, -R * 0.08 - j * 0.04, -R * 1.06 - j * 0.004));
+      break;
+    }
     case 'pelado':
     default:
       g = null;
@@ -176,7 +199,7 @@ function shade(hex: string, k: number) {
  * Jugador generado por código, con proporciones realistas y articulaciones
  * (cadera, rodilla, hombro) para la animación procedural. Mira hacia +z.
  */
-export function Footballer({ kit, number, code, name = '', look = DEFAULT_LOOK, stars = 0, refs, keeper = false, shadows }: Props) {
+export function Footballer({ kit, number, code, name = '', look = DEFAULT_LOOK, stars = 0, boots = null, refs, keeper = false, shadows }: Props) {
   const skinHex = skinColor(look.skin);
   const hairHex = hairColor(look.hairColor);
   const style = hairStyle(look.hairStyle);
@@ -196,11 +219,11 @@ export function Footballer({ kit, number, code, name = '', look = DEFAULT_LOOK, 
       hair: new THREE.MeshStandardMaterial({ color: hairHex, roughness: style === 'rapado' ? 1 : 0.82 }),
       eye: new THREE.MeshStandardMaterial({ color: '#2a1a10', roughness: 0.2 }),
       eyeWhite: new THREE.MeshStandardMaterial({ color: '#f4efe8', roughness: 0.4 }),
-      boot: new THREE.MeshStandardMaterial({ color: '#111216', roughness: 0.35, metalness: 0.1 }),
-      bootAccent: new THREE.MeshStandardMaterial({ color: kit.accent === '#ffffff' ? '#f5c84b' : kit.accent, roughness: 0.4 }),
+      boot: new THREE.MeshStandardMaterial({ color: boots?.color ?? '#111216', roughness: 0.35, metalness: boots?.color === '#d9a520' ? 0.6 : 0.1 }),
+      bootAccent: new THREE.MeshStandardMaterial({ color: boots?.accent ?? (kit.accent === '#ffffff' ? '#f5c84b' : kit.accent), roughness: 0.4 }),
       glove: new THREE.MeshStandardMaterial({ color: '#f1f4f7', roughness: 0.55 }),
     };
-  }, [kit, number, code, name, stars, skinHex, hairHex, style]);
+  }, [kit, number, code, name, stars, skinHex, hairHex, style, boots?.color, boots?.accent]);
 
   const leg = (ref: RefObject<THREE.Group | null>, kneeRef: RefObject<THREE.Group | null> | undefined, x: number) => (
     <group ref={ref} position={[x, HIP_Y, 0]}>

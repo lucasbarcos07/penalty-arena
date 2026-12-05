@@ -12,6 +12,9 @@ import {
 import { live } from '../game/live';
 import { humanKeeps, shooterIndex, useGame } from '../game/store';
 import { aimToGoalPoint } from '@pa/game-engine';
+import { shopItemOfKind } from '@pa/shared';
+import { BALL_SKINS_DEFAULT, ballSkin } from './ballSkins';
+import { applyCelebration } from './celebrations';
 import { Footballer, type BodyRefs } from './Footballer';
 import { sampleBall } from './sampling';
 import { makeCanvasTexture } from './textures';
@@ -66,6 +69,7 @@ export function Shooter({ shadows }: { shadows: boolean }) {
     let kneeL = 0.08;
     let kneeR = 0.08;
     let lean = 0.04;
+    let celebrating = false;
 
     if (t < 0) {
       pos.copy(RUN_START);
@@ -103,6 +107,7 @@ export function Shooter({ shadows }: { shadows: boolean }) {
       armSwing = -0.4 * (1 - smooth(0.2, 0.7, after));
       if (phase === 'result' && lastOutcome) {
         if (lastOutcome === 'goal') {
+          celebrating = true;
           armsUp = 1;
           lift = Math.abs(Math.sin(time * 6)) * 0.35;
           yaw = Math.PI; // gira hacia la cámara a festejar
@@ -125,7 +130,16 @@ export function Shooter({ shadows }: { shadows: boolean }) {
     armR.rotation.x = -armSwing * (1 - armsUp) - handsOnHead * 2.5;
     armL.rotation.z = -0.15 - armsUp * 2.6 + handsOnHead * 0.7;
     armR.rotation.z = 0.15 + armsUp * 2.6 - handsOnHead * 0.7;
+    root.rotation.z = 0;
+    armL.rotation.y = 0;
+    armR.rotation.y = 0;
+    refs.torso.current!.rotation.z = 0;
+    if (refs.head?.current) refs.head.current.rotation.z = 0;
+    const cel = celebrating ? useGame.getState().sides[shooterIndex(useGame.getState())].gear.celebration : null;
+    if (cel) applyCelebration(refs, cel, time, 0);
   });
+
+  const boots = shopItemOfKind(side.gear.boots, 'boots');
 
   return (
     <Footballer
@@ -135,6 +149,7 @@ export function Shooter({ shadows }: { shadows: boolean }) {
       name={side.shirtName}
       look={side.look}
       stars={side.titles}
+      boots={boots ? { color: boots.color, accent: boots.accent } : null}
       refs={refs}
       shadows={shadows}
     />
@@ -198,6 +213,7 @@ export function Keeper({ shadows }: { shadows: boolean }) {
     if (refs.head?.current) refs.head.current.rotation.x = -crouch * 0.9;
   });
 
+  const keeperBoots = shopItemOfKind(keeperSide.gear.boots, 'boots');
   return (
     <Footballer
       kit={keeperSide.keeperKit}
@@ -205,6 +221,7 @@ export function Keeper({ shadows }: { shadows: boolean }) {
       code=""
       name={keeperSide.shirtName}
       look={keeperSide.look}
+      boots={keeperBoots ? { color: keeperBoots.color, accent: keeperBoots.accent } : null}
       refs={refs}
       shadows={shadows}
       keeper
@@ -212,11 +229,11 @@ export function Keeper({ shadows }: { shadows: boolean }) {
   );
 }
 
-function ballTexture() {
+function ballTexture(skin: { base: string; panels: string; stripe: string } = BALL_SKINS_DEFAULT) {
   const { ctx, tex, canvas } = makeCanvasTexture(256, 128);
-  ctx.fillStyle = '#f7f7f7';
+  ctx.fillStyle = skin.base;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#121a2c';
+  ctx.fillStyle = skin.panels;
   for (let i = 0; i < 6; i++) {
     for (let j = 0; j < 3; j++) {
       const cx = i * 44 + (j % 2) * 22 + 10;
@@ -230,16 +247,28 @@ function ballTexture() {
       ctx.fill();
     }
   }
-  ctx.fillStyle = '#59c3ff';
+  ctx.fillStyle = skin.stripe;
   ctx.fillRect(0, 62, canvas.width, 4);
   tex.needsUpdate = true;
   return tex;
 }
 
+const ballTexCache = new Map<string, THREE.CanvasTexture>();
+export function ballTextureFor(id: string | null) {
+  const key = id ?? 'base';
+  let t = ballTexCache.get(key);
+  if (!t) {
+    t = ballTexture(ballSkin(id));
+    ballTexCache.set(key, t);
+  }
+  return t;
+}
+
 export function Ball({ shadows }: { shadows: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   const shadowRef = useRef<THREE.Mesh>(null);
-  const tex = useMemo(() => ballTexture(), []);
+  const ballId = useGame((s) => s.sides[shooterIndex(s)]?.gear.ball ?? null);
+  const tex = useMemo(() => ballTextureFor(ballId), [ballId]);
   const blob = useMemo(() => {
     const { ctx, tex: t, canvas } = makeCanvasTexture(64, 64);
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);

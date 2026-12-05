@@ -118,6 +118,11 @@ describe('apariencia de los jugadores', () => {
     useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0, titles: [2, 0] });
     expect(useGame.getState().sides.map((x) => x.titles)).toEqual([2, 0]);
     useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0 });
+    // La camiseta especial de la tienda reemplaza a la del club.
+    useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0, gear: [{ kit: 'kit-dorada', boots: 'boots-oro', celebration: 'cel-avion', ball: null }, null] });
+    expect(useGame.getState().sides[0].kit.primary).toBe('#d9a520');
+    expect(useGame.getState().sides[0].gear.celebration).toBe('cel-avion');
+    useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0 });
     // Sin nombre de camiseta se usa el nombre del jugador.
     expect(useGame.getState().sides[0].shirtName).toBe('ana');
   });

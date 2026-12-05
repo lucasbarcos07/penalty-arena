@@ -134,6 +134,7 @@ export class Room {
       guest: p.profile.guest,
       look: p.profile.look,
       titles: p.profile.titles,
+      gear: p.profile.gear,
     };
   }
 
@@ -335,6 +336,7 @@ export class Room {
     };
     let xp: [number, number] = [0, 0];
     let points: [number, number] | null = null;
+    let coins: [number, number] | null = null;
     let saved = false;
     // Solo se registran partidas entre usuarios registrados con al menos un penal pateado.
     if (this.ranked && this.kicks.length > 0) {
@@ -342,13 +344,14 @@ export class Room {
         const r = await this.repo.saveMatch(record);
         xp = r.xp;
         points = r.points;
+        coins = r.coins;
         saved = true;
       } catch (e) {
         this.log('error al guardar partida', { room: this.id, error: String(e) });
       }
     }
     for (const s of [0, 1] as const) {
-      this.players[s].channel?.emit('match:ended', { matchId: this.id, winner, reason, score: [g0, g1], xp, saved, points });
+      this.players[s].channel?.emit('match:ended', { matchId: this.id, winner, reason, score: [g0, g1], xp, saved, points, coins });
     }
     this.onEnded(this);
   }
