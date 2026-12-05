@@ -12,7 +12,7 @@ import {
 } from '../input/controls';
 import { cancelCharge, releaseShot, startCharge } from './actions';
 import { live } from './live';
-import { humanKeeps, NEXT_KICK_DELAY, RESULT_BANNER_DELAY, useGame } from './store';
+import { AUTO_DIVE_TIME, humanKeeps, NEXT_KICK_DELAY, RESULT_BANNER_DELAY, useGame } from './store';
 
 const goalPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), GOAL_LINE_Z);
 const raycaster = new THREE.Raycaster();
@@ -36,6 +36,10 @@ export function MatchDirector() {
 
     if (live.running) {
       live.t += dt;
+      // Estirada automática en el remate hacia la dirección elegida.
+      if (s.phase === 'live' && live.keeperChoice && live.keeper.diveTime === null && live.t >= AUTO_DIVE_TIME) {
+        s.executeKeeperDive();
+      }
       if (live.result) {
         const decided = live.result.decidedAt;
         if (s.phase === 'live' && live.t >= decided + RESULT_BANNER_DELAY) s.showResult();
@@ -69,7 +73,7 @@ export function InputBridge() {
 
     const keeperCanAim = () => {
       const s = useGame.getState();
-      return s.phase === 'live' && humanKeeps(s) && live.keeper.diveTime === null;
+      return s.phase === 'live' && humanKeeps(s) && live.keeper.diveTime === null && live.t < AUTO_DIVE_TIME;
     };
 
     const onMove = (e: PointerEvent) => {
@@ -112,7 +116,7 @@ export function InputBridge() {
         }
       } else if (keeperCanAim()) {
         if (p) live.keeperDir = goalPointToKeeperDir(p.x, p.y);
-        s.keeperDive();
+        s.keeperChoose();
       }
     };
 
@@ -148,7 +152,7 @@ export function InputBridge() {
         e.preventDefault();
         if (e.repeat) return;
         if (s.phase === 'aim') startCharge();
-        else if (keeperCanAim()) s.keeperDive();
+        else if (keeperCanAim()) s.keeperChoose();
       } else if (e.code === 'KeyQ' && s.phase === 'aim') {
         s.setCurve(stepCurve(s.curve, -1));
       } else if (e.code === 'KeyE' && s.phase === 'aim') {

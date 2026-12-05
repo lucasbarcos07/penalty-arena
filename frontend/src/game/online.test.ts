@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { KICK_TIME, simulatePenalty } from '@pa/game-engine';
 import type { MatchSnapshot } from '@pa/shared';
 import { live } from './live';
-import { humanKeeps, onlineSender, useGame } from './store';
+import { AUTO_DIVE_TIME, humanKeeps, onlineSender, useGame } from './store';
 
 const players: MatchSnapshot['players'] = [
   { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true },
@@ -52,12 +52,16 @@ describe('partida online en el cliente', () => {
     expect(useGame.getState().phase).toBe('live');
     expect(humanKeeps(useGame.getState())).toBe(true);
     expect(live.shot).toBeNull();
-    live.t = 0.7;
+    live.t = 0.4;
     live.keeperDir = { u: -0.6, v: 0.4 };
-    useGame.getState().keeperDive();
-    expect(sent.dives).toEqual([{ diveTime: 0.7, dirU: -0.6, dirV: 0.4 }]);
+    useGame.getState().keeperChoose();
+    // Elegir no envía nada: la estirada sale en el remate.
+    expect(sent.dives).toHaveLength(0);
+    useGame.getState().executeKeeperDive();
+    expect(sent.dives).toEqual([{ diveTime: AUTO_DIVE_TIME, dirU: -0.6, dirV: 0.4 }]);
+    expect(AUTO_DIVE_TIME).toBeLessThanOrEqual(KICK_TIME + 0.08);
     // No se puede tirar dos veces.
-    useGame.getState().keeperDive();
+    useGame.getState().executeKeeperDive();
     expect(sent.dives).toHaveLength(1);
   });
 
@@ -65,7 +69,8 @@ describe('partida online en el cliente', () => {
     useGame.getState().applyOnlineSnapshot(snap({ you: 1 }));
     useGame.getState().onlineRunup({ matchId: 'm1', kickIndex: 0, startsInMs: 500, latestDive: KICK_TIME + 0.08 });
     live.t = KICK_TIME + 0.2;
-    useGame.getState().keeperDive();
+    useGame.getState().keeperChoose();
+    useGame.getState().executeKeeperDive();
     expect(sent.dives).toHaveLength(0);
   });
 

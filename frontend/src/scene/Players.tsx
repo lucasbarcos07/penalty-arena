@@ -246,11 +246,12 @@ export function Ball({ shadows }: { shadows: boolean }) {
   );
 }
 
-/** Mira del pateador (fase de apuntar) e indicador del arquero (modo local, antes de tirarse). */
+/** Mira del pateador, indicador del arquero y dirección elegida (se tira solo en el remate). */
 export function AimMarkers() {
   const shooterRef = useRef<THREE.Group>(null);
   const keeperRef = useRef<THREE.Group>(null);
   const targetRef = useRef<THREE.Group>(null);
+  const choiceRef = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const gs = useGame.getState();
     const { phase } = gs;
@@ -276,6 +277,16 @@ export function AimMarkers() {
     if (k) {
       k.visible = phase === 'live' && humanKeeps(gs) && live.keeper.diveTime === null && live.t < KICK_TIME + 0.8;
       k.position.set(live.keeperDir.u * GOAL_HALF_WIDTH, live.keeperDir.v * GOAL_HEIGHT, GOAL_LINE_Z - 0.3);
+    }
+    const c = choiceRef.current;
+    if (c) {
+      // Dirección elegida: se ve hasta que el arquero se tira en el remate.
+      const ch = live.keeperChoice;
+      c.visible = phase === 'live' && humanKeeps(gs) && !!ch && live.keeper.diveTime === null;
+      if (ch) {
+        c.position.set(ch.u * GOAL_HALF_WIDTH, ch.v * GOAL_HEIGHT, GOAL_LINE_Z - 0.32);
+        c.scale.setScalar(1 + Math.sin(clock.elapsedTime * 8) * 0.08);
+      }
     }
   });
   return (
@@ -308,6 +319,16 @@ export function AimMarkers() {
         <mesh>
           <ringGeometry args={[0.32, 0.38, 6]} />
           <meshBasicMaterial color="#59c3ff" toneMapped={false} transparent opacity={0.9} depthTest={false} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+      <group ref={choiceRef}>
+        <mesh>
+          <ringGeometry args={[0.36, 0.46, 6]} />
+          <meshBasicMaterial color="#f5c84b" toneMapped={false} transparent opacity={0.95} depthTest={false} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh>
+          <circleGeometry args={[0.36, 6]} />
+          <meshBasicMaterial color="#f5c84b" toneMapped={false} transparent opacity={0.25} depthTest={false} side={THREE.DoubleSide} />
         </mesh>
       </group>
     </>

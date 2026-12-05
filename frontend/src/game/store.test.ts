@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { KICK_TIME } from '@pa/game-engine';
 import { live } from './live';
-import { useGame } from './store';
+import { AUTO_DIVE_TIME, useGame } from './store';
 
 function runKick(shot: { aimU: number; aimV: number; power: number; curve: number }) {
   const s = useGame.getState();
@@ -34,19 +34,52 @@ describe('flujo de partida local', () => {
     expect(live.result).toBeNull();
   });
 
-  it('el arquero solo puede tirarse una vez y la simulación se recalcula', () => {
+  it('el arquero elige la dirección durante la carrera y se tira recién en el remate', () => {
     const s = useGame.getState();
     s.confirmIntro();
     s.lockShot({ aimU: 0.7, aimV: 0.15, power: 0.5, curve: 0 });
     useGame.getState().beginLive();
-    live.t = KICK_TIME;
+    live.t = 0.2;
+    live.keeperDir = { u: -0.7, v: 0.3 };
+    useGame.getState().keeperChoose();
+    // Elegir no lo tira: sigue quieto.
+    expect(live.keeper.diveTime).toBeNull();
+    // Puede cambiar de idea antes del remate.
+    live.t = 0.6;
     live.keeperDir = { u: 0.7, v: 0.1 };
-    useGame.getState().keeperDive();
-    expect(live.keeper.diveTime).toBeCloseTo(KICK_TIME);
+    useGame.getState().keeperChoose();
+    expect(live.keeperChoice).toEqual({ u: 0.7, v: 0.1 });
+    useGame.getState().executeKeeperDive();
+    expect(live.keeper.diveTime).toBeCloseTo(AUTO_DIVE_TIME);
+    expect(live.keeper.dirU).toBeCloseTo(0.7);
     const first = live.keeper;
-    live.t = KICK_TIME + 0.2;
-    useGame.getState().keeperDive();
+    // Ya tirado: no se puede volver a elegir ni a tirar.
+    live.keeperDir = { u: -0.7, v: 0.1 };
+    useGame.getState().keeperChoose();
+    useGame.getState().executeKeeperDive();
     expect(live.keeper).toBe(first);
+  });
+
+  it('tirarse en el remate hacia el lado del tiro permite atajar', () => {
+    const s = useGame.getState();
+    s.confirmIntro();
+    s.lockShot({ aimU: 0.6, aimV: 0.3, power: 0.5, curve: 0 });
+    useGame.getState().beginLive();
+    live.t = 0.5;
+    live.keeperDir = { u: 0.6, v: 0.3 };
+    useGame.getState().keeperChoose();
+    useGame.getState().executeKeeperDive();
+    expect(live.result?.outcome).toBe('save');
+  });
+
+  it('después del remate ya no se puede elegir', () => {
+    const s = useGame.getState();
+    s.confirmIntro();
+    s.lockShot({ aimU: 0.7, aimV: 0.15, power: 0.5, curve: 0 });
+    useGame.getState().beginLive();
+    live.t = KICK_TIME + 0.1;
+    useGame.getState().keeperChoose();
+    expect(live.keeperChoice).toBeNull();
   });
 
   it('una serie completa termina con ganador', () => {
@@ -95,10 +128,11 @@ describe('contra el bot', () => {
     useGame.getState().confirmIntro();
     expect(useGame.getState().phase).toBe('live');
     expect(live.shot).not.toBeNull();
-    live.t = KICK_TIME;
+    live.t = 0.5;
     live.keeperDir = { u: 0.5, v: 0.3 };
-    useGame.getState().keeperDive();
-    expect(live.keeper.diveTime).toBeCloseTo(KICK_TIME);
+    useGame.getState().keeperChoose();
+    useGame.getState().executeKeeperDive();
+    expect(live.keeper.diveTime).toBeCloseTo(AUTO_DIVE_TIME);
   });
 
   it('aprende del jugador y guarda la habilidad adaptativa al terminar', () => {

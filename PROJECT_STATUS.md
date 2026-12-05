@@ -96,6 +96,11 @@
 - `backend`: 13 pruebas de integración con clientes Socket.IO reales (emparejamiento, tiro oculto, turnos, plazos, reconexión, desconexión, abandono, sesión única).
 - Playwright: 17 pruebas end-to-end (se suman selección de club, pantalla de cuenta, partido contra bot y entrenamientos). Antes eran 8 en Chrome de escritorio (1366×768) y Pixel 7 (táctil). Cubren el menú y los botones, los ajustes guardados, el entrenamiento con teclado, una partida local con traspaso y atajada, el entrenamiento táctil y que nada desborde la pantalla en celular.
 
+## Arquero humano: estirada en el remate
+- Tocar, hacer clic o apretar Espacio durante la carrera **elige** hacia dónde se tira el arquero (marcador dorado) y se puede cambiar hasta el remate. El arquero se tira solo en `AUTO_DIVE_TIME = KICK_TIME − 0,05 s`, así llega a la pelota. Vale para local, contra el bot, entrenamiento de atajadas y online (la estirada se envía al servidor dentro del plazo `latestDive`).
+- Si no se elige dirección, el arquero se queda parado.
+- Con la dirección correcta se atajan alrededor del 60 % de los tiros de potencia media y un tercio de los tiros a máxima potencia.
+
 ## Pendiente / limitaciones conocidas
 - **Colores de clubes**: los marcados con `colorsNeedReview: true` en `shared/src/clubs.ts` (más de la mitad) deben confirmarse antes del lanzamiento. Son editables y en la Etapa 2 pasan a la base de datos.
 - Escudos: no hay, por derechos. En la Etapa 2 se agregan escudos genéricos originales (iniciales y colores) y el sistema para cargar oficiales con licencia.
@@ -106,3 +111,4 @@
 
 ## Próximo paso
 **Etapa 5**: rankings de jugadores y clubes, hinchadas y puntuación colectiva.
+Pedido del usuario para esta etapa: el modo online debe poder jugarse **sin iniciar sesión** (como invitado), con una advertencia clara de que sin registrarse no se suman puntos a la tabla general, que da recompensas a los primeros puestos (las recompensas se definen más adelante). Las partidas con invitados no cuentan para el ranking.

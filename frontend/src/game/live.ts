@@ -12,6 +12,8 @@ export const live = {
   running: false,
   aim: { u: 0, v: 0.45 } as Aim,
   keeperDir: { u: 0, v: 0.45 } as Aim,
+  /** Dirección elegida por el arquero (se ejecuta en el remate). */
+  keeperChoice: null as Aim | null,
   keys: { left: false, right: false, up: false, down: false } as HeldKeys,
   charging: false,
   chargeStart: 0,
@@ -40,6 +42,7 @@ export function resetLiveForKick(): void {
   live.keeper = { diveTime: null, dirU: 0, dirV: 0 };
   live.aim = { u: 0, v: 0.45 };
   live.keeperDir = { u: 0, v: 0.45 };
+  live.keeperChoice = null;
   live.target = null;
   live.powerBand = null;
 }

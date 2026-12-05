@@ -212,8 +212,8 @@ function KeeperInstructions() {
   return (
     <p className="modal__text">
       {coarse
-        ? 'Durante la carrera del pateador, tocá la parte del arco hacia donde te querés tirar. El momento en que tocás es el momento en que te tirás.'
-        : 'Durante la carrera, apuntá con el mouse (o flechas) y hacé clic (o Espacio) para tirarte. Muy temprano: caés antes de que llegue la pelota. Muy tarde: no llegás.'}
+        ? 'Durante la carrera del pateador, tocá la parte del arco hacia donde te querés tirar (podés cambiarla hasta el remate). El arquero se tira solo justo cuando le pegan a la pelota.'
+        : 'Durante la carrera, apuntá con el mouse (o flechas) y hacé clic (o Espacio) para elegir hacia dónde tirarte; podés cambiarlo hasta el remate. El arquero se tira solo justo cuando le pegan a la pelota.'}
     </p>
   );
 }
@@ -252,8 +252,8 @@ export function MatchScreen() {
 
       {phase === 'live' && humanKeeps(state) && (
         <div className="turn-tag turn-tag--keeper" data-testid="keeper-hint">
-          ATAJA: <b>{mode === 'local' ? sides[keeper].name : 'VOS'}</b> · {coarse ? 'tocá donde te querés tirar' : 'apuntá y hacé clic o Espacio'}{' '}
-          {mode === 'online' ? 'antes del remate' : 'en el momento justo'}
+          ATAJA: <b>{mode === 'local' ? sides[keeper].name : 'VOS'}</b> · {coarse ? 'tocá hacia dónde te tirás' : 'apuntá y hacé clic o Espacio para elegir'}
+          {' '}· se tira solo en el remate
         </div>
       )}
 

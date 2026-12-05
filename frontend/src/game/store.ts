@@ -9,7 +9,7 @@ import {
   createMatch,
   currentShooter,
   deriveSeed,
-  KEEPER_LATEST_DIVE,
+  KICK_TIME,
   recordPlayerKeeping,
   recordPlayerShot,
   simulatePenalty,
@@ -77,6 +77,8 @@ export const PRE_RUN_LOCAL = -0.9;
 export const PRE_RUN_PRACTICE = -0.4;
 export const RESULT_BANNER_DELAY = 0.15;
 export const NEXT_KICK_DELAY = 2.6;
+/** El arquero controlado por una persona se tira solo, justo en el remate. */
+export const AUTO_DIVE_TIME = KICK_TIME - 0.05;
 
 const emptyPractice = (): PracticeStats => ({ kicks: 0, goals: 0, saved: 0, missed: 0, successes: 0, points: 0 });
 
@@ -118,7 +120,10 @@ interface GameState {
   setCurve: (c: number) => void;
   lockShot: (shot: ShotInput) => void;
   beginLive: () => void;
-  keeperDive: () => void;
+  /** Elige hacia dónde se va a tirar el arquero (se puede cambiar hasta el remate). */
+  keeperChoose: () => void;
+  /** Ejecuta la estirada en el remate (la llama el director de la partida). */
+  executeKeeperDive: () => void;
   showResult: () => void;
   finishKick: () => void;
   rematch: () => void;
@@ -341,20 +346,26 @@ export const useGame = create<GameState>()((set, get) => ({
     set({ phase: 'live' });
   },
 
-  keeperDive: () => {
+  keeperChoose: () => {
     const s = get();
+    if (!humanKeeps(s) || s.phase !== 'live' || live.keeper.diveTime !== null) return;
+    // Se puede elegir (y cambiar) la dirección hasta el remate.
+    if (live.t >= AUTO_DIVE_TIME) return;
+    live.keeperChoice = { u: live.keeperDir.u, v: live.keeperDir.v };
+  },
+
+  executeKeeperDive: () => {
+    const s = get();
+    if (!humanKeeps(s) || s.phase !== 'live' || !live.keeperChoice || live.keeper.diveTime !== null) return;
+    const d = { diveTime: AUTO_DIVE_TIME, dirU: live.keeperChoice.u, dirV: live.keeperChoice.v };
     if (s.mode === 'online') {
-      if (!humanKeeps(s) || s.phase !== 'live' || !s.online || live.keeper.diveTime !== null) return;
-      if (live.t > s.online.latestDive) return;
-      const d = { diveTime: Math.max(0, live.t), dirU: live.keeperDir.u, dirV: live.keeperDir.v };
+      if (!s.online) return;
       live.keeper = d;
       onlineSender.dive(d);
       return;
     }
-    if (!humanKeeps(s) || s.phase !== 'live' || !live.shot || !live.result) return;
-    if (live.keeper.diveTime !== null) return;
-    if (live.t > KEEPER_LATEST_DIVE || live.t > live.result.decidedAt) return;
-    live.keeper = { diveTime: Math.max(0, live.t), dirU: live.keeperDir.u, dirV: live.keeperDir.v };
+    if (!live.shot || !live.result) return;
+    live.keeper = d;
     // Recalcular es seguro: hasta `diveTime` el arquero estaba quieto en ambos casos.
     live.result = simulatePenalty(live.shot, live.keeper, live.seed);
   },
