@@ -31,6 +31,8 @@ export interface OnlinePlayer {
   guest: boolean;
   /** Apariencia del personaje. */
   look: PlayerLook;
+  /** Temporadas ganadas (estrellas sobre el escudo). */
+  titles: number;
 }
 
 export interface OnlineKick {

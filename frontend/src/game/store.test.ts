@@ -114,6 +114,10 @@ describe('apariencia de los jugadores', () => {
     const again = useGame.getState().sides[1].look;
     useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0 });
     expect(useGame.getState().sides[1].look).toEqual(again);
+    // Las estrellas de campeón viajan con el jugador.
+    useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0, titles: [2, 0] });
+    expect(useGame.getState().sides.map((x) => x.titles)).toEqual([2, 0]);
+    useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0 });
     // Sin nombre de camiseta se usa el nombre del jugador.
     expect(useGame.getState().sides[0].shirtName).toBe('ana');
   });

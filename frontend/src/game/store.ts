@@ -43,7 +43,7 @@ import { PRACTICE_OPPONENT_KIT, pickKeeperKit } from './kitUtils';
 import { live, resetLiveForKick } from './live';
 
 export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training' | 'online' | 'ranking' | 'character';
-export type RankingTab = 'players' | 'clubs';
+export type RankingTab = 'players' | 'clubs' | 'champions';
 export type Mode = 'local' | 'practice' | 'bot' | 'online';
 export type Phase = 'intro' | 'aim' | 'wait' | 'handoff' | 'live' | 'result' | 'finished';
 
@@ -56,6 +56,8 @@ export interface Side {
   look: PlayerLook;
   /** Nombre en la espalda de la camiseta. */
   shirtName: string;
+  /** Temporadas ganadas (estrellas sobre el escudo). */
+  titles: number;
 }
 
 /** Nombre para la camiseta: el elegido por el jugador o, si no, su nombre (máx. 12 letras). */
@@ -63,9 +65,9 @@ export function shirtNameFor(look: PlayerLook, name: string): string {
   return (look.shirtName ?? name).trim().slice(0, 12);
 }
 
-function withLook(name: string, look: PlayerLook | null | undefined, seed: string) {
+function withLook(name: string, look: PlayerLook | null | undefined, seed: string, titles = 0) {
   const l = look ? sanitizeLook(look) : lookFromSeed(seed);
-  return { look: l, shirtName: shirtNameFor(l, name) };
+  return { look: l, shirtName: shirtNameFor(l, name), titles: Math.max(0, Math.floor(titles)) };
 }
 
 export interface PracticeStats {
@@ -91,6 +93,8 @@ export interface StartOptions {
   userId?: string | null;
   /** Apariencia de cada jugador (null: se genera una a partir del nombre). */
   looks?: [PlayerLook | null, PlayerLook | null];
+  /** Temporadas ganadas por cada jugador. */
+  titles?: [number, number];
 }
 
 export const PRE_RUN_LOCAL = -0.9;
@@ -279,20 +283,20 @@ export const useGame = create<GameState>()((set, get) => ({
       visitorUsesAway = kits.visitorUsesAway;
       const keeperKit = pickKeeperKit([kits.local, kits.visitor]);
       sides = [
-        { name: opts.names[0], club: club0, kit: kits.local, keeperKit, ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`) },
+        { name: opts.names[0], club: club0, kit: kits.local, keeperKit, ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`, opts.titles?.[0]) },
         {
           name: opts.names[1],
           club: club1,
           kit: kits.visitor,
           keeperKit,
-          ...withLook(opts.names[1], opts.looks?.[1], `p1-${opts.names[1]}-${club1.id}`),
+          ...withLook(opts.names[1], opts.looks?.[1], `p1-${opts.names[1]}-${club1.id}`, opts.titles?.[1]),
           ...(opts.mode === 'bot' ? { shirtName: 'BOT' } : {}),
         },
       ];
     } else {
       const opponentKit = drill === 'saves' ? PRACTICE_OPPONENT_KIT : PRACTICE_OPPONENT_KIT;
       sides = [
-        { name: opts.names[0], club: club0, kit: kit0, keeperKit: pickKeeperKit([kit0, opponentKit]), ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`) },
+        { name: opts.names[0], club: club0, kit: kit0, keeperKit: pickKeeperKit([kit0, opponentKit]), ...withLook(opts.names[0], opts.looks?.[0], `p0-${opts.names[0]}`, opts.titles?.[0]) },
         {
           name: drill === 'saves' ? 'Bot pateador' : 'Arquero básico',
           club: null,
@@ -503,8 +507,8 @@ export const useGame = create<GameState>()((set, get) => ({
       const kits = resolveKits({ ...c0, home: c0[snap.players[0].kit] }, { ...c1, home: c1[snap.players[1].kit], away: c1.home === c1[snap.players[1].kit] ? c1.away : c1.home });
       const keeperKit = pickKeeperKit([kits.local, kits.visitor]);
       sides = [
-        { name: snap.players[0].username, club: c0, kit: kits.local, keeperKit, ...withLook(snap.players[0].username, snap.players[0].look, snap.players[0].userId) },
-        { name: snap.players[1].username, club: c1, kit: kits.visitor, keeperKit, ...withLook(snap.players[1].username, snap.players[1].look, snap.players[1].userId) },
+        { name: snap.players[0].username, club: c0, kit: kits.local, keeperKit, ...withLook(snap.players[0].username, snap.players[0].look, snap.players[0].userId, snap.players[0].titles) },
+        { name: snap.players[1].username, club: c1, kit: kits.visitor, keeperKit, ...withLook(snap.players[1].username, snap.players[1].look, snap.players[1].userId, snap.players[1].titles) },
       ];
     }
     const prev = s.online;

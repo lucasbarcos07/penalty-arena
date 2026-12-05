@@ -23,6 +23,8 @@ interface Props {
   /** Nombre en la espalda (vacío: sin nombre). */
   name?: string;
   look?: PlayerLook;
+  /** Estrellas de campeón sobre el escudo de la camiseta. */
+  stars?: number;
   refs: BodyRefs;
   keeper?: boolean;
   shadows: boolean;
@@ -174,14 +176,14 @@ function shade(hex: string, k: number) {
  * Jugador generado por código, con proporciones realistas y articulaciones
  * (cadera, rodilla, hombro) para la animación procedural. Mira hacia +z.
  */
-export function Footballer({ kit, number, code, name = '', look = DEFAULT_LOOK, refs, keeper = false, shadows }: Props) {
+export function Footballer({ kit, number, code, name = '', look = DEFAULT_LOOK, stars = 0, refs, keeper = false, shadows }: Props) {
   const skinHex = skinColor(look.skin);
   const hairHex = hairColor(look.hairColor);
   const style = hairStyle(look.hairStyle);
   const hair = hairGeometry(style);
 
   const mats = useMemo(() => {
-    const shirtTex = kitTexture(kit, number, code, name);
+    const shirtTex = kitTexture(kit, number, code, name, stars);
     const sleeveColor = kit.pattern === 'solid' || kit.pattern === 'sash' ? kit.primary : kit.secondary;
     return {
       shirt: new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.78, metalness: 0 }),
@@ -198,7 +200,7 @@ export function Footballer({ kit, number, code, name = '', look = DEFAULT_LOOK, 
       bootAccent: new THREE.MeshStandardMaterial({ color: kit.accent === '#ffffff' ? '#f5c84b' : kit.accent, roughness: 0.4 }),
       glove: new THREE.MeshStandardMaterial({ color: '#f1f4f7', roughness: 0.55 }),
     };
-  }, [kit, number, code, name, skinHex, hairHex, style]);
+  }, [kit, number, code, name, stars, skinHex, hairHex, style]);
 
   const leg = (ref: RefObject<THREE.Group | null>, kneeRef: RefObject<THREE.Group | null> | undefined, x: number) => (
     <group ref={ref} position={[x, HIP_Y, 0]}>

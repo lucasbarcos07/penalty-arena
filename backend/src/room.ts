@@ -133,6 +133,7 @@ export class Room {
       connected: p.channel !== null,
       guest: p.profile.guest,
       look: p.profile.look,
+      titles: p.profile.titles,
     };
   }
 

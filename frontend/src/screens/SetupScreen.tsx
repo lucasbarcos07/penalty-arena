@@ -42,6 +42,7 @@ export function SetupScreen() {
       ...(level !== 'adaptativo' ? { botLevel: level } : {}),
       userId: session.profile?.id ?? null,
       looks: [profileLook(session.profile), null],
+      titles: [session.stats?.season_titles ?? 0, 0],
     });
 
   const player = (i: 0 | 1) => (

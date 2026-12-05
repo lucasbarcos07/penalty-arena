@@ -134,6 +134,7 @@ export function Shooter({ shadows }: { shadows: boolean }) {
       code={side.club?.code ?? ''}
       name={side.shirtName}
       look={side.look}
+      stars={side.titles}
       refs={refs}
       shadows={shadows}
     />

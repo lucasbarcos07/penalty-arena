@@ -11,6 +11,7 @@ import {
 } from '@pa/game-engine';
 import { LEVEL_LABEL } from '../bot/botProfile';
 import { Crest } from '../clubs/Crest';
+import { WithStars } from '../clubs/TitleStars';
 import { releaseShot, startCharge } from '../game/actions';
 import { drillInfo } from '../game/drills';
 import { live } from '../game/live';
@@ -30,7 +31,11 @@ function sideLabel(s: Side) {
 }
 
 function TeamBadge({ side, size = 26 }: { side: Side; size?: number }) {
-  return side.club ? <Crest club={side.club} size={size} /> : <KitSwatch kit={side.kit} size={size} />;
+  return (
+    <WithStars count={side.titles} size={9}>
+      {side.club ? <Crest club={side.club} size={size} /> : <KitSwatch kit={side.kit} size={size} />}
+    </WithStars>
+  );
 }
 
 function ScoreHud() {

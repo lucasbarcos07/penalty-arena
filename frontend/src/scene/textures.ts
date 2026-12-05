@@ -21,8 +21,8 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
  * Envuelve todo el torso: u 0→0,5 es el frente (de la derecha del jugador a su izquierda)
  * y u 0,5→1 la espalda, con nombre y número. v 0 = cintura, v 1 = cuello.
  */
-export function kitTexture(kit: KitDesign, number: number, code: string, name = ''): THREE.CanvasTexture {
-  const key = `${JSON.stringify(kit)}|${number}|${code}|${name}`;
+export function kitTexture(kit: KitDesign, number: number, code: string, name = '', stars = 0): THREE.CanvasTexture {
+  const key = `${JSON.stringify(kit)}|${number}|${code}|${name}|${stars}`;
   const cached = kitCache.get(key);
   if (cached) return cached;
   const W = 1024;
@@ -138,6 +138,28 @@ export function kitTexture(kit: KitDesign, number: number, code: string, name = 
     ctx.stroke();
     ctx.restore();
     text(code, bx, by + 2, 20, kit.primary === ink ? kit.secondary : kit.primary);
+    // Estrellas de campeón sobre el escudo (hasta 5 dibujadas).
+    const n = Math.min(5, stars);
+    for (let i = 0; i < n; i++) {
+      const sx = bx + (i - (n - 1) / 2) * 30;
+      const sy = by - 52;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(STRETCH, 1);
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const r = k % 2 === 0 ? 13 : 5.5;
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#f5c84b';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(60,40,5,0.8)';
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   text(String(number), W * 0.165, H * 0.44, 46, ink);
   // Espalda: nombre arriba y número grande.

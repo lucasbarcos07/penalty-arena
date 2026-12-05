@@ -6,6 +6,7 @@ import { myClubChoice, useSession } from '../auth/session';
 import { LEVEL_LABEL, loadBotProfile } from '../bot/botProfile';
 import { useClubs } from '../clubs/clubsStore';
 import { Crest } from '../clubs/Crest';
+import { WithStars } from '../clubs/TitleStars';
 import { Jersey } from '../clubs/Jersey';
 import { useGame } from '../game/store';
 import { Modal } from '../ui/components';
@@ -144,7 +145,8 @@ export function ProfileScreen() {
   if (!profile) return null;
   const rows: [string, string | number][] = stats
     ? [
-        ['Puntos de ranking', stats.ranked_matches > 0 ? stats.ranking_points : '— (sin partidas con puntos)'],
+        ['Temporadas ganadas', stats.season_titles],
+        ['Monedas', stats.coins],
         ['Partidos online', stats.matches_played],
         ['Victorias', stats.wins],
         ['Derrotas', stats.losses],
@@ -176,7 +178,9 @@ export function ProfileScreen() {
         <section className="profile__club" style={{ ['--club' as string]: club?.home.primary ?? '#59c3ff' }}>
           {club ? (
             <>
-              <Crest club={club} size={72} />
+              <WithStars count={stats?.season_titles ?? 0} size={16}>
+                <Crest club={club} size={72} />
+              </WithStars>
               <div className="profile__club-info">
                 <span className="field__label">MI CLUB</span>
                 <strong>{club.name}</strong>

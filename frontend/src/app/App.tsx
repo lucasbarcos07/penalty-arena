@@ -4,6 +4,7 @@ import { useClubs } from '../clubs/clubsStore';
 import { useGame } from '../game/store';
 import { GameCanvas } from '../scene/GameCanvas';
 import { AuthScreen } from '../screens/AuthScreen';
+import { AwardsModal } from '../screens/AwardsModal';
 import { CharacterScreen } from '../screens/CharacterScreen';
 import { ClubSelectScreen } from '../screens/ClubSelectScreen';
 import { MainMenu } from '../screens/MainMenu';
@@ -47,6 +48,7 @@ export function App() {
         {screen === 'ranking' && <RankingScreen />}
         {screen === 'character' && <CharacterScreen />}
         <SettingsModal />
+        <AwardsModal />
       </div>
     </div>
   );

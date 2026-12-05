@@ -132,6 +132,7 @@ export function createGameServer(cfg: ServerConfig, verifier: AuthVerifier, repo
           kit: g.kit === 'away' ? 'away' : 'home',
           guest: true,
           look: lookFromSeed(g.guestId),
+          titles: 0,
         };
         socket.data.guestIp = ip;
         return next();

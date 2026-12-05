@@ -10,6 +10,8 @@ export interface PlayerProfile {
   /** Invitado sin cuenta: sus partidas no se registran ni suman puntos. */
   guest: boolean;
   look: PlayerLook;
+  /** Temporadas ganadas. */
+  titles: number;
 }
 
 export interface SaveResult {
@@ -73,11 +75,14 @@ export class SupabaseRepository implements MatchRepository {
   async getProfile(userId: string): Promise<PlayerProfile | null> {
     const { data, error } = await this.admin
       .from('profiles')
-      .select('id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name')
+      .select('id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name,player_statistics(season_titles)')
       .eq('id', userId)
       .maybeSingle();
     if (error || !data) return null;
+    const st = (data as { player_statistics?: { season_titles?: number } | { season_titles?: number }[] | null }).player_statistics;
+    const titles = (Array.isArray(st) ? st[0]?.season_titles : st?.season_titles) ?? 0;
     return {
+      titles,
       userId: data.id as string,
       username: data.username as string | null,
       avatarId: data.avatar_id as string,

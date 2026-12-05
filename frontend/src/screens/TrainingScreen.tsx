@@ -29,6 +29,7 @@ export function TrainingScreen() {
       botLevel: level,
       userId: session.profile?.id ?? null,
       looks: [profileLook(session.profile), null],
+      titles: [session.stats?.season_titles ?? 0, 0],
     });
 
   return (

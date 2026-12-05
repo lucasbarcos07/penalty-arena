@@ -2,6 +2,7 @@ import { Avatar } from '../auth/Avatar';
 import { myClubChoice, useSession } from '../auth/session';
 import { useClubs } from '../clubs/clubsStore';
 import { Crest } from '../clubs/Crest';
+import { WithStars } from '../clubs/TitleStars';
 import { useGame } from '../game/store';
 import { FullscreenButton, MenuButton } from '../ui/components';
 import { Icon } from '../ui/Icons';
@@ -43,7 +44,7 @@ function ProfileCard() {
               <span className="profile-card__stats">
                 <span>NIVEL <b>{stats?.level ?? 1}</b></span>
                 <span>{stats?.experience ?? 0} XP</span>
-                <span title="Las monedas llegan en la Etapa 8">MONEDAS <b>—</b></span>
+                <span title="Se canjean en la tienda (próximamente)" data-testid="profile-coins"><i className="coin" aria-hidden="true" /><b>{stats?.coins ?? 0}</b></span>
               </span>
               <span className="xp-bar" aria-label={`${xpInLevel} de 100 XP para el próximo nivel`}>
                 <span style={{ width: `${xpInLevel}%` }} />
@@ -55,7 +56,9 @@ function ProfileCard() {
         </span>
       </button>
       <button type="button" className="profile-card__club" onClick={() => openClubs('menu')} data-testid="btn-my-club" title="Seleccionar club">
-        {club ? <Crest club={club} size={40} /> : <span className="profile-card__noclub">+</span>}
+        <WithStars count={stats?.season_titles ?? 0} size={10}>
+          {club ? <Crest club={club} size={40} /> : <span className="profile-card__noclub">+</span>}
+        </WithStars>
         <span>{club ? club.code : 'CLUB'}</span>
       </button>
     </aside>

@@ -5,8 +5,8 @@ import { live } from './live';
 import { AUTO_DIVE_TIME, humanKeeps, onlineSender, useGame } from './store';
 
 const players: MatchSnapshot['players'] = [
-  { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK },
-  { userId: 'u2', username: 'Beto', avatarId: 'a02', clubId: 'nacional', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK },
+  { userId: 'u1', username: 'Ana', avatarId: 'a01', clubId: 'penarol', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK, titles: 0 },
+  { userId: 'u2', username: 'Beto', avatarId: 'a02', clubId: 'nacional', kit: 'home', connected: true, guest: false, look: DEFAULT_LOOK, titles: 0 },
 ];
 
 function snap(over: Partial<MatchSnapshot> = {}): MatchSnapshot {

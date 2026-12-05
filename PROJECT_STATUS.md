@@ -1,6 +1,6 @@
 # PROJECT_STATUS — PENALTY ARENA
 
-Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2, 3, 4 y 5**
+Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2, 3, 4 y 5 · Etapa 7: temporadas y recompensas hechas (faltan torneos)**
 
 ## Resumen de etapas
 
@@ -12,7 +12,7 @@
 | 4 | Bots adaptativos, entrenamiento completo | ✅ Terminada |
 | 5 | Tabla general, hinchadas, puntuación colectiva, online sin cuenta | ✅ Terminada (recompensas: a definir) |
 | 6 | Ligas, ascensos y descensos, ciclos de 72 h | — |
-| 7 | Torneos, temporadas, campeones | — |
+| 7 | Torneos, temporadas, campeones | 🟡 Temporadas y recompensas listas; torneos pendientes |
 | 8 | Monedas, inventario, personalización | — |
 | 9 | Publicidad, panel de administración | — |
 | 10 | Seguridad, optimización, pruebas, lanzamiento | — |
@@ -21,6 +21,15 @@
 - Servidor de partidas: https://penalty-arena-server.onrender.com (Render, plan gratuito; se duerme tras 15 min sin uso y tarda ~1 min en despertar). Salud: `/health`.
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
+
+## Temporadas y recompensas (Etapa 7, parte 1)
+- **Temporadas de 3 días**, de 00:00 a 00:00 de Uruguay. La temporada 1 empezó el 5/12/2026 (las partidas con puntos de ese día cuentan). La tabla general es la de la temporada en curso: todos arrancan con 1000 puntos.
+- **Premios al cerrar** (mínimo 3 partidas con puntos): 1.º → **estrella de campeón** sobre el escudo (se acumulan: menú, perfil, tabla, marcador del partido y en el escudo de la camiseta 3D); 2.º 300, 3.º 200, 4.º 150 y 5.º 100 **monedas** (se guardan para la tienda futura; se ven en el menú y el perfil).
+- El cierre lo hace la base de datos: `ensure_current_season()` cierra la temporada vencida, reparte premios y abre la siguiente. La corre una tarea programada de `pg_cron` cada 5 minutos y también cada partida que se registra. Todo con funciones que solo puede ejecutar el servidor; los jugadores no pueden darse puntos, monedas ni estrellas.
+- Al entrar después del cierre, el jugador premiado ve un aviso ("¡Sos campeón!" o las monedas ganadas) una sola vez.
+- Tabla general: encabezado con número de temporada y cuenta regresiva, premios por puesto y pestaña **CAMPEONES** con el historial.
+- Tablas nuevas: `seasons`, `season_stats`, `season_awards`; columnas `coins` y `season_titles` en `player_statistics`; vistas `ranking_players` (ahora por temporada), `current_season`, `season_champions`.
+- Probado en la base de datos (dentro de una transacción revertida): cierre de temporada, campeón con estrella, 2.º con 300 monedas, apertura automática de la temporada siguiente y tarea programada activa.
 
 ## Sonido
 - Todo sintetizado en el navegador con Web Audio (sin archivos ni licencias): murmullo de hinchada que sube de tensión durante la carrera, silbato antes de cada penal y triple silbato al final, pasos, remate (más fuerte con más potencia), red, palo y travesaño, atajada, grito de gol con aplausos, "uhh" cuando no entra (con aplausos si ataja) y un clic suave en los botones.
@@ -132,4 +141,4 @@
 - La balanza de dificultad (alcance del arquero, desvío por potencia) quedó calibrada a ~80 % de goles contra el arquero básico. Se revisará con pruebas de jugadores reales.
 
 ## Próximo paso
-**Etapa 6**: ligas por divisiones, ascensos y descensos, ciclos de 72 h. Pendiente de definir con el usuario: las recompensas de la tabla general.
+**Siguiente**: tienda para canjear monedas (Etapa 8), torneos (resto de la Etapa 7) o ligas (Etapa 6).

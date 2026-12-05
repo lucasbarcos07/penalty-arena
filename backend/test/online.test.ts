@@ -60,9 +60,9 @@ const connected = (c: Client) => (c.connected ? Promise.resolve() : new Promise<
 beforeEach(async () => {
   repo = new MemoryRepository();
   for (const [id, name] of [['u-ana', 'Ana'], ['u-beto', 'Beto'], ['u-caro', 'Caro']] as const) {
-    repo.profiles.set(id, { userId: id, username: name, avatarId: 'a01', clubId: 'penarol', kit: 'home', guest: false, look: DEFAULT_LOOK });
+    repo.profiles.set(id, { userId: id, username: name, avatarId: 'a01', clubId: 'penarol', kit: 'home', guest: false, look: DEFAULT_LOOK, titles: 0 });
   }
-  repo.profiles.set('u-sinperfil', { userId: 'u-sinperfil', username: null, avatarId: 'a01', clubId: null, kit: 'home', guest: false, look: DEFAULT_LOOK });
+  repo.profiles.set('u-sinperfil', { userId: 'u-sinperfil', username: null, avatarId: 'a01', clubId: null, kit: 'home', guest: false, look: DEFAULT_LOOK, titles: 0 });
   server = createGameServer(cfg, new TokenTableVerifier(tokens), repo);
   port = await server.listen(0);
 });

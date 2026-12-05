@@ -244,7 +244,10 @@ test.describe('Etapa 5: tabla general y hinchadas', () => {
     await page.goto('/');
     await page.getByTestId('btn-ranking').click();
     await expect(page.getByTestId('ranking-screen')).toContainText('TABLA GENERAL');
-    await expect(page.getByTestId('ranking-screen')).toContainText('recompensas');
+    await expect(page.getByTestId('season-head')).toContainText('TEMPORADA');
+    await expect(page.getByTestId('ranking-screen')).toContainText('Estrella sobre el escudo');
+    await page.getByTestId('tab-champions').click();
+    await expect(page.getByTestId('ranking-screen')).toContainText('CAMPEONES');
     await page.getByTestId('tab-clubs').click();
     await expect(page.getByTestId('ranking-screen')).toContainText('HINCHADAS');
     await page.getByTestId('ranking-back').click();
