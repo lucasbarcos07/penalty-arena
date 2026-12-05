@@ -19,7 +19,18 @@ import {
   type ShotInput,
   type ShotOutcome,
 } from '@pa/game-engine';
-import { getClub, resolveKits, type Club, type KitDesign } from '@pa/shared';
+import {
+  getClub,
+  resolveKits,
+  type Club,
+  type DiveDecision,
+  type EndedEvent,
+  type KitDesign,
+  type MatchSnapshot,
+  type ResolvedEvent,
+  type RunupEvent,
+  type ShotDecision,
+} from '@pa/shared';
 import { create } from 'zustand';
 import { loadBotProfile, saveBotProfile, type BotProfile } from '../bot/botProfile';
 import { useClubs } from '../clubs/clubsStore';
@@ -28,9 +39,9 @@ import { drillInfo, drillSetup, judgeDrill, type DrillType, type DrillVerdict } 
 import { PRACTICE_OPPONENT_KIT, pickKeeperKit } from './kitUtils';
 import { live, resetLiveForKick } from './live';
 
-export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training';
-export type Mode = 'local' | 'practice' | 'bot';
-export type Phase = 'intro' | 'aim' | 'handoff' | 'live' | 'result' | 'finished';
+export type Screen = 'menu' | 'setup' | 'match' | 'clubs' | 'auth' | 'profile' | 'training' | 'online';
+export type Mode = 'local' | 'practice' | 'bot' | 'online';
+export type Phase = 'intro' | 'aim' | 'wait' | 'handoff' | 'live' | 'result' | 'finished';
 
 export interface Side {
   name: string;
@@ -92,6 +103,8 @@ interface GameState {
   /** Bot: perfil aprendido, habilidad actual y si es adaptativo. */
   bot: (BotProfile & { adaptive: boolean; userId: string | null }) | null;
   seriesDone: boolean;
+  /** Estado de la partida online (null fuera de online). */
+  online: OnlineMatchInfo | null;
 
   goTo: (screen: Screen) => void;
   goToMenu: () => void;
@@ -109,7 +122,35 @@ interface GameState {
   showResult: () => void;
   finishKick: () => void;
   rematch: () => void;
+
+  applyOnlineSnapshot: (snap: MatchSnapshot) => void;
+  onlineRunup: (e: RunupEvent) => void;
+  onlineResolved: (e: ResolvedEvent) => void;
+  onlineEnded: (e: EndedEvent) => void;
+  setOpponentConnected: (connected: boolean, graceSeconds: number) => void;
 }
+
+export interface OnlineMatchInfo {
+  matchId: string;
+  you: PlayerIndex;
+  kickIndex: number;
+  serverPhase: MatchSnapshot['phase'];
+  /** performance.now() en el que vence la decisión actual. */
+  deadlineAt: number | null;
+  latestDive: number;
+  /** Tiro propio enviado (para animar mientras llega la resolución). */
+  myShot: ShotDecision | null;
+  opponentAway: { since: number; graceSeconds: number } | null;
+  ended: EndedEvent | null;
+  timeoutKick: boolean;
+}
+
+/** Envío de decisiones al servidor (lo registra el cliente online para evitar dependencias circulares). */
+export const onlineSender: { shot: (d: ShotDecision) => void; dive: (d: DiveDecision) => void; leave: () => void } = {
+  shot: () => {},
+  dive: () => {},
+  leave: () => {},
+};
 
 function randomSeed(): number {
   try {
@@ -138,12 +179,14 @@ export function shooterIndex(s: Pick<GameState, 'mode' | 'match' | 'drill'>): Pl
 
 /** ¿El pateador actual es un bot? */
 export function botShoots(s: Pick<GameState, 'mode' | 'match' | 'drill'>): boolean {
+  if (s.mode === 'online') return false;
   if (s.mode === 'bot') return currentShooter(s.match) === 1;
   return s.mode === 'practice' && s.drill === 'saves';
 }
 
 /** ¿El arquero actual lo controla una persona en vivo? */
-export function humanKeeps(s: Pick<GameState, 'mode' | 'match' | 'drill'>): boolean {
+export function humanKeeps(s: Pick<GameState, 'mode' | 'match' | 'drill'> & { online?: OnlineMatchInfo | null }): boolean {
+  if (s.mode === 'online') return !!s.online && currentShooter(s.match) !== s.online.you;
   return s.mode === 'local' || botShoots(s);
 }
 
@@ -168,11 +211,12 @@ export const useGame = create<GameState>()((set, get) => ({
   visitorUsesAway: false,
   bot: null,
   seriesDone: false,
+  online: null,
 
   goTo: (screen) => set({ screen }),
   goToMenu: () => {
     resetLiveForKick();
-    set({ screen: 'menu', phase: 'intro', lastOutcome: null, lastVerdict: null });
+    set({ screen: 'menu', phase: 'intro', lastOutcome: null, lastVerdict: null, online: null });
   },
   openSetup: (mode) => set({ screen: mode === 'practice' ? 'training' : 'setup', setupMode: mode }),
   openClubs: (returnTo = 'menu') => set({ screen: 'clubs', clubsReturn: returnTo }),
@@ -268,6 +312,11 @@ export const useGame = create<GameState>()((set, get) => ({
     if (s.phase !== 'aim') return;
     live.shot = shot;
     live.charging = false;
+    if (s.mode === 'online') {
+      onlineSender.shot(shot);
+      set({ phase: 'wait', online: s.online ? { ...s.online, myShot: shot } : null });
+      return;
+    }
     if (s.mode === 'local') set({ phase: 'handoff' });
     else get().beginLive();
   },
@@ -292,6 +341,14 @@ export const useGame = create<GameState>()((set, get) => ({
 
   keeperDive: () => {
     const s = get();
+    if (s.mode === 'online') {
+      if (!humanKeeps(s) || s.phase !== 'live' || !s.online || live.keeper.diveTime !== null) return;
+      if (live.t > s.online.latestDive) return;
+      const d = { diveTime: Math.max(0, live.t), dirU: live.keeperDir.u, dirV: live.keeperDir.v };
+      live.keeper = d;
+      onlineSender.dive(d);
+      return;
+    }
     if (!humanKeeps(s) || s.phase !== 'live' || !live.shot || !live.result) return;
     if (live.keeper.diveTime !== null) return;
     if (live.t > KEEPER_LATEST_DIVE || live.t > live.result.decidedAt) return;
@@ -313,6 +370,8 @@ export const useGame = create<GameState>()((set, get) => ({
 
   finishKick: () => {
     const s = get();
+    // En online el siguiente penal lo decide el servidor.
+    if (s.mode === 'online') return;
     if (s.phase !== 'result' || !live.result || !live.shot) return;
     const outcome = live.result.outcome;
     const shot = live.shot;
@@ -373,6 +432,102 @@ export const useGame = create<GameState>()((set, get) => ({
 
   rematch: () => {
     if (lastStart) get().startMatch(lastStart);
+  },
+
+  applyOnlineSnapshot: (snap) => {
+    const s = get();
+    const firstShooter = (snap.kicks[0]?.shooter ?? snap.shooter) as PlayerIndex;
+    let match = createMatch({ firstShooter });
+    for (const k of snap.kicks) match = applyKick(match, k.outcome);
+    const isNewMatch = s.online?.matchId !== snap.matchId;
+    let sides = s.sides;
+    if (isNewMatch) {
+      const c0 = findClub(snap.players[0].clubId ?? 'penarol');
+      const c1 = findClub(snap.players[1].clubId ?? 'nacional');
+      const kits = resolveKits({ ...c0, home: c0[snap.players[0].kit] }, { ...c1, home: c1[snap.players[1].kit], away: c1.home === c1[snap.players[1].kit] ? c1.away : c1.home });
+      const keeperKit = pickKeeperKit([kits.local, kits.visitor]);
+      sides = [
+        { name: snap.players[0].username, club: c0, kit: kits.local, keeperKit },
+        { name: snap.players[1].username, club: c1, kit: kits.visitor, keeperKit },
+      ];
+    }
+    const prev = s.online;
+    const newKick = isNewMatch || !prev || prev.kickIndex !== snap.kickIndex;
+    const online: OnlineMatchInfo = {
+      matchId: snap.matchId,
+      you: snap.you,
+      kickIndex: snap.kickIndex,
+      serverPhase: snap.phase,
+      deadlineAt: snap.deadlineMs === null ? null : performance.now() + snap.deadlineMs,
+      latestDive: prev?.latestDive ?? 1.08,
+      myShot: newKick ? null : (prev?.myShot ?? null),
+      opponentAway: isNewMatch ? null : (prev?.opponentAway ?? null),
+      ended: null,
+      timeoutKick: newKick ? false : (prev?.timeoutKick ?? false),
+    };
+    let phase = s.phase;
+    if (snap.phase === 'aiming' && (newKick || s.mode !== 'online' || (s.phase !== 'aim' && s.phase !== 'wait'))) {
+      resetLiveForKick();
+      phase = snap.shooter === snap.you ? 'aim' : 'wait';
+    } else if (isNewMatch) {
+      phase = 'wait';
+    }
+    set({
+      screen: 'match',
+      mode: 'online',
+      drill: 'free',
+      bot: null,
+      match,
+      sides,
+      online,
+      phase,
+      ...(isNewMatch ? { kickIndex: 0, curve: 0, lastOutcome: null, lastVerdict: null } : {}),
+    });
+  },
+
+  onlineRunup: (e) => {
+    const s = get();
+    if (!s.online || e.matchId !== s.online.matchId) return;
+    live.running = true;
+    live.t = -e.startsInMs / 1000;
+    live.result = null;
+    live.emptyGoal = false;
+    live.keeper = { diveTime: null, dirU: 0, dirV: 0 };
+    live.shot = s.online.myShot;
+    set({ phase: 'live', online: { ...s.online, latestDive: e.latestDive, deadlineAt: null } });
+  },
+
+  onlineResolved: (e) => {
+    const s = get();
+    if (!s.online || e.matchId !== s.online.matchId) return;
+    if (!e.shot) {
+      resetLiveForKick();
+      set({ phase: 'result', lastOutcome: 'miss', lastVerdict: null, online: { ...s.online, timeoutKick: true, deadlineAt: null } });
+      return;
+    }
+    live.shot = e.shot;
+    live.keeper = e.keeper;
+    live.seed = e.seed;
+    live.result = simulatePenalty(e.shot, e.keeper, e.seed);
+    if (live.result.outcome !== e.outcome) console.warn('Resultado distinto al del servidor', live.result.outcome, e.outcome);
+    if (!live.running) {
+      live.running = true;
+      live.t = live.result.decidedAt;
+      set({ phase: 'live' });
+    }
+  },
+
+  onlineEnded: (e) => {
+    const s = get();
+    if (!s.online || e.matchId !== s.online.matchId) return;
+    live.running = false;
+    set({ phase: 'finished', online: { ...s.online, ended: e, opponentAway: null, deadlineAt: null } });
+  },
+
+  setOpponentConnected: (connected, graceSeconds) => {
+    const s = get();
+    if (!s.online) return;
+    set({ online: { ...s.online, opponentAway: connected ? null : { since: performance.now(), graceSeconds } } });
   },
 }));
 

@@ -27,13 +27,13 @@ export function sanitizeShot(input: unknown): ShotInput {
   };
 }
 
-export function sanitizeKeeper(input: unknown): KeeperInput {
+export function sanitizeKeeper(input: unknown, latestDive: number = KEEPER_LATEST_DIVE): KeeperInput {
   if (typeof input !== 'object' || input === null) throw new InvalidInputError('Atajada inválida');
   const o = input as Record<string, unknown>;
   const diveTime =
     o.diveTime === null || o.diveTime === undefined
       ? null
-      : clamp(num(o.diveTime, 'diveTime'), KEEPER_EARLIEST_DIVE, KEEPER_LATEST_DIVE);
+      : clamp(num(o.diveTime, 'diveTime'), KEEPER_EARLIEST_DIVE, latestDive);
   return {
     diveTime,
     dirU: clamp(num(o.dirU, 'dirU'), -1, 1),

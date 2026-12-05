@@ -27,7 +27,7 @@ function ProfileCard() {
   const choice = myClubChoice(session);
   const club = useClubs((s) => s.byId(choice.clubId));
   const { profile, stats, ready } = session;
-  const xpForNext = (stats?.level ?? 1) * 100;
+  const xpInLevel = (stats?.experience ?? 0) % 100;
 
   return (
     <aside className="profile-card" data-testid="profile-card">
@@ -44,8 +44,8 @@ function ProfileCard() {
                 <span>{stats?.experience ?? 0} XP</span>
                 <span title="Las monedas llegan en la Etapa 8">MONEDAS <b>—</b></span>
               </span>
-              <span className="xp-bar" aria-label={`Experiencia ${stats?.experience ?? 0} de ${xpForNext}`}>
-                <span style={{ width: `${Math.min(100, ((stats?.experience ?? 0) / xpForNext) * 100)}%` }} />
+              <span className="xp-bar" aria-label={`${xpInLevel} de 100 XP para el próximo nivel`}>
+                <span style={{ width: `${xpInLevel}%` }} />
               </span>
             </>
           ) : (
@@ -82,7 +82,7 @@ export function MainMenu() {
         <div className="menu__secondary">
           <MenuButton icon={I.train} label="ENTRENAMIENTO" sub="Dirección, potencia, efecto, atajadas" onClick={() => openSetup('practice')} testId="btn-training" />
           <MenuButton icon={I.profile} label="PERFIL" sub={profile ? 'Tu cuenta y tu club' : 'Iniciar sesión'} onClick={() => goTo(profile ? 'profile' : 'auth')} testId="btn-profile" />
-          <MenuButton icon={I.online} label="JUGAR ONLINE" stage={3} testId="btn-online" />
+          <MenuButton icon={I.online} label="JUGAR ONLINE" sub="Contra otros jugadores · suma estadísticas" onClick={() => goTo('online')} testId="btn-online" />
           <MenuButton icon={I.cup} label="COMPETIR" stage={7} testId="btn-compete" />
           <MenuButton icon={I.league} label="LIGAS" stage={6} testId="btn-leagues" />
           <MenuButton icon={I.fans} label="HINCHADAS" stage={5} testId="btn-fans" />
@@ -92,7 +92,7 @@ export function MainMenu() {
       </nav>
 
       <footer className="menu__footer">
-        <span>Versión 0.3 · Etapas 1, 2 y 4</span>
+        <span>Versión 0.4 · Etapas 1 a 4</span>
         <span>Escudos y camisetas: diseños originales inspirados en los colores de cada club. No son oficiales.</span>
       </footer>
     </div>

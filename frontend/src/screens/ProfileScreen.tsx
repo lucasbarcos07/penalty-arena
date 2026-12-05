@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
 import { levelFromSkill } from '@pa/game-engine';
 import { Avatar, AVATARS } from '../auth/Avatar';
 import { myClubChoice, useSession } from '../auth/session';
@@ -74,6 +75,61 @@ function PasswordEditor({ onDone }: { onDone: () => void }) {
   );
 }
 
+interface HistoryRow {
+  id: string;
+  ended_at: string;
+  score1: number;
+  score2: number;
+  player1_id: string;
+  player2_id: string;
+  winner_id: string | null;
+  end_reason: string;
+  p1: { username: string } | null;
+  p2: { username: string } | null;
+}
+
+/** Historial de encuentros online (últimos 8). */
+function MatchHistory({ userId }: { userId: string }) {
+  const [rows, setRows] = useState<HistoryRow[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void supabase()
+      .from('matches')
+      .select('id,ended_at,score1,score2,player1_id,player2_id,winner_id,end_reason,p1:profiles!matches_player1_id_fkey(username),p2:profiles!matches_player2_id_fkey(username)')
+      .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
+      .order('ended_at', { ascending: false })
+      .limit(8)
+      .then(({ data }) => alive && setRows((data as unknown as HistoryRow[]) ?? []));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+  if (rows === null) return <p className="muted small">Cargando…</p>;
+  if (rows.length === 0) return <p className="muted small" data-testid="history-empty">Todavía no jugaste partidas online.</p>;
+  return (
+    <ul className="history" data-testid="history">
+      {rows.map((r) => {
+        const me1 = r.player1_id === userId;
+        const opp = (me1 ? r.p2 : r.p1)?.username ?? 'Jugador';
+        const mine = me1 ? r.score1 : r.score2;
+        const theirs = me1 ? r.score2 : r.score1;
+        const res = r.winner_id === null ? 'A' : r.winner_id === userId ? 'G' : 'P';
+        return (
+          <li key={r.id} className={`history__row is-${res}`}>
+            <span className="history__res">{res === 'G' ? 'GANÓ' : res === 'P' ? 'PERDIÓ' : 'ANULADA'}</span>
+            <span className="history__opp">vs {opp}</span>
+            <span className="history__score">{mine} - {theirs}</span>
+            <span className="history__date">
+              {new Date(r.ended_at).toLocaleDateString('es-UY', { day: '2-digit', month: '2-digit' })}
+              {r.end_reason !== 'normal' && ' · ' + r.end_reason}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ProfileScreen() {
   const goToMenu = useGame((s) => s.goToMenu);
   const openClubs = useGame((s) => s.openClubs);
@@ -137,7 +193,10 @@ export function ProfileScreen() {
             <div key={k} className="stat"><b>{v}</b><span>{k}</span></div>
           ))}
         </div>
-        <p className="muted small">Se suman con partidas online verificadas (Etapa 3). Las partidas contra bots y los entrenamientos no cuentan.</p>
+        <p className="muted small">Se suman con partidas online. Las partidas contra bots y los entrenamientos no cuentan.</p>
+
+        <h3 className="profile__section-title">ÚLTIMAS PARTIDAS ONLINE</h3>
+        <MatchHistory userId={profile.id} />
 
         <h3 className="profile__section-title">CONTRA EL BOT</h3>
         <p className="muted small">

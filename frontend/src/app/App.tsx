@@ -7,6 +7,7 @@ import { AuthScreen } from '../screens/AuthScreen';
 import { ClubSelectScreen } from '../screens/ClubSelectScreen';
 import { MainMenu } from '../screens/MainMenu';
 import { MatchScreen } from '../screens/MatchScreen';
+import { OnlineScreen } from '../screens/OnlineScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SettingsModal } from '../screens/SettingsModal';
 import { SetupScreen } from '../screens/SetupScreen';
@@ -38,6 +39,7 @@ export function App() {
         {screen === 'training' && <TrainingScreen />}
         {screen === 'match' && <MatchScreen />}
         {screen === 'clubs' && <ClubSelectScreen />}
+        {screen === 'online' && <OnlineScreen />}
         {screen === 'auth' && <AuthScreen />}
         {screen === 'profile' && <ProfileScreen />}
         <SettingsModal />

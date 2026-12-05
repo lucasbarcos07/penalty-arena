@@ -1,0 +1,129 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { DiveDecision, EndReason, OnlineOutcome, ShotDecision } from '@pa/shared';
+
+export interface PlayerProfile {
+  userId: string;
+  username: string | null;
+  avatarId: string;
+  clubId: string | null;
+  kit: 'home' | 'away';
+}
+
+export interface KickLog {
+  kickIndex: number;
+  shooter: 0 | 1;
+  shot: ShotDecision | null;
+  keeper: DiveDecision;
+  seed: number;
+  outcome: OnlineOutcome;
+  suddenDeath: boolean;
+}
+
+export interface MatchRecord {
+  matchId: string;
+  players: [PlayerProfile, PlayerProfile];
+  kicks: KickLog[];
+  score: [number, number];
+  winner: 0 | 1 | null;
+  reason: EndReason;
+  startedAt: Date;
+  endedAt: Date;
+}
+
+export interface AuthVerifier {
+  /** Devuelve el id del usuario si el token de sesión es válido. */
+  verify(token: string): Promise<string | null>;
+}
+
+export interface MatchRepository {
+  getProfile(userId: string): Promise<PlayerProfile | null>;
+  /** Registra la partida y actualiza estadísticas. Devuelve la experiencia ganada. */
+  saveMatch(m: MatchRecord): Promise<[number, number]>;
+}
+
+/** Verifica el token con Supabase Auth (no necesita la clave secreta). */
+export class SupabaseVerifier implements AuthVerifier {
+  private client: SupabaseClient;
+  constructor(url: string, publishableKey: string) {
+    this.client = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+  async verify(token: string): Promise<string | null> {
+    if (!token || token.length > 4096) return null;
+    const { data, error } = await this.client.auth.getUser(token);
+    return error || !data.user ? null : data.user.id;
+  }
+}
+
+/** Acceso a datos con la clave secreta (solo servidor). */
+export class SupabaseRepository implements MatchRepository {
+  private admin: SupabaseClient;
+  constructor(url: string, secretKey: string) {
+    this.admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+
+  async getProfile(userId: string): Promise<PlayerProfile | null> {
+    const { data, error } = await this.admin
+      .from('profiles')
+      .select('id,username,avatar_id,favorite_club_id,preferred_kit')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return {
+      userId: data.id as string,
+      username: data.username as string | null,
+      avatarId: data.avatar_id as string,
+      clubId: data.favorite_club_id as string | null,
+      kit: data.preferred_kit as 'home' | 'away',
+    };
+  }
+
+  async saveMatch(m: MatchRecord): Promise<[number, number]> {
+    const { data, error } = await this.admin.rpc('record_online_match', {
+      payload: {
+        match_id: m.matchId,
+        player1_id: m.players[0].userId,
+        player2_id: m.players[1].userId,
+        player1_club: m.players[0].clubId,
+        player2_club: m.players[1].clubId,
+        score1: m.score[0],
+        score2: m.score[1],
+        winner: m.winner,
+        end_reason: m.reason,
+        started_at: m.startedAt.toISOString(),
+        ended_at: m.endedAt.toISOString(),
+        kicks: m.kicks.map((k) => ({
+          kick_index: k.kickIndex,
+          shooter: k.shooter,
+          shot: k.shot,
+          keeper: k.keeper,
+          seed: k.seed,
+          outcome: k.outcome,
+          sudden_death: k.suddenDeath,
+        })),
+      },
+    });
+    if (error) throw new Error(`No se pudo guardar la partida: ${error.message}`);
+    const xp = data as { xp1: number; xp2: number };
+    return [xp.xp1 ?? 0, xp.xp2 ?? 0];
+  }
+}
+
+/** Implementaciones en memoria para pruebas y desarrollo sin base de datos. */
+export class MemoryRepository implements MatchRepository {
+  profiles = new Map<string, PlayerProfile>();
+  matches: MatchRecord[] = [];
+  async getProfile(userId: string) {
+    return this.profiles.get(userId) ?? null;
+  }
+  async saveMatch(m: MatchRecord): Promise<[number, number]> {
+    this.matches.push(m);
+    return [m.winner === 0 ? 30 : 10, m.winner === 1 ? 30 : 10];
+  }
+}
+
+export class TokenTableVerifier implements AuthVerifier {
+  constructor(private tokens: Map<string, string>) {}
+  async verify(token: string) {
+    return this.tokens.get(token) ?? null;
+  }
+}

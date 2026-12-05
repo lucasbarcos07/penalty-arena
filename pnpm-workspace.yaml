@@ -2,4 +2,4 @@ packages:
   - frontend
   - game-engine
   - shared
-  # - backend   # Etapa 3
+  - backend

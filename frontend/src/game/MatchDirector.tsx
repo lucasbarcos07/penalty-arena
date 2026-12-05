@@ -34,11 +34,13 @@ export function MatchDirector() {
 
     if (live.charging) live.power = powerFromHold((performance.now() - live.chargeStart) / 1000);
 
-    if (live.running && live.result) {
+    if (live.running) {
       live.t += dt;
-      const decided = live.result.decidedAt;
-      if (s.phase === 'live' && live.t >= decided + RESULT_BANNER_DELAY) s.showResult();
-      else if (s.phase === 'result' && live.t >= decided + NEXT_KICK_DELAY) s.finishKick();
+      if (live.result) {
+        const decided = live.result.decidedAt;
+        if (s.phase === 'live' && live.t >= decided + RESULT_BANNER_DELAY) s.showResult();
+        else if (s.phase === 'result' && live.t >= decided + NEXT_KICK_DELAY) s.finishKick();
+      }
     }
   });
   return null;

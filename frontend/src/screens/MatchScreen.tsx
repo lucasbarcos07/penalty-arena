@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   currentKeeper,
   currentShooter,
@@ -13,7 +13,7 @@ import { Crest } from '../clubs/Crest';
 import { releaseShot, startCharge } from '../game/actions';
 import { drillInfo } from '../game/drills';
 import { live } from '../game/live';
-import { botShoots, humanKeeps, useGame, type Side } from '../game/store';
+import { botShoots, humanKeeps, onlineSender, useGame, type Side } from '../game/store';
 import { CURVE_STEP } from '../input/controls';
 import { isCoarsePointer, KitSwatch, Modal, PowerBar } from '../ui/components';
 
@@ -177,6 +177,36 @@ function AimPanel() {
   );
 }
 
+/** Cuenta regresiva de la decisión actual (online). */
+function Countdown({ deadlineAt }: { deadlineAt: number | null }) {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (deadlineAt === null) return;
+    let raf = 0;
+    const tick = () => {
+      setLeft(Math.max(0, Math.ceil((deadlineAt - performance.now()) / 1000)));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [deadlineAt]);
+  if (deadlineAt === null) return null;
+  return <span className={`countdown ${left <= 5 ? 'is-urgent' : ''}`} data-testid="countdown">{left}s</span>;
+}
+
+function OpponentAway({ since, graceSeconds }: { since: number; graceSeconds: number }) {
+  const [left, setLeft] = useState(graceSeconds);
+  useEffect(() => {
+    const id = setInterval(() => setLeft(Math.max(0, Math.ceil(graceSeconds - (performance.now() - since) / 1000))), 250);
+    return () => clearInterval(id);
+  }, [since, graceSeconds]);
+  return (
+    <div className="away-banner" data-testid="opponent-away">
+      Tu rival se desconectó. Si no vuelve en <b>{left}s</b>, ganás la partida.
+    </div>
+  );
+}
+
 function KeeperInstructions() {
   const coarse = isCoarsePointer();
   return (
@@ -190,10 +220,10 @@ function KeeperInstructions() {
 
 export function MatchScreen() {
   const state = useGame();
-  const { mode, phase, match, sides, lastOutcome, lastVerdict, kickIndex, confirmIntro, beginLive, goToMenu, rematch, bot, drill, practice, goTo } = state;
+  const { mode, phase, match, sides, lastOutcome, lastVerdict, kickIndex, confirmIntro, beginLive, goToMenu, rematch, bot, drill, practice, goTo, online } = state;
   const [confirmExit, setConfirmExit] = useState(false);
 
-  const versus = mode === 'local' || mode === 'bot';
+  const versus = mode === 'local' || mode === 'bot' || mode === 'online';
   const shooter = versus && !match.finished ? currentShooter(match) : mode === 'practice' && drill === 'saves' ? 1 : 0;
   const keeper = versus && !match.finished ? currentKeeper(match) : shooter === 0 ? 1 : 0;
   const coarse = isCoarsePointer();
@@ -213,6 +243,7 @@ export function MatchScreen() {
           <div className="turn-tag">
             PATEA: <b>{sideLabel(sides[shooter])}</b>
             {mode === 'bot' && bot && <> · ataja el bot ({LEVEL_LABEL[levelFromSkill(bot.skill)]})</>}
+            {mode === 'online' && <> · <Countdown deadlineAt={online?.deadlineAt ?? null} /></>}
           </div>
           <AimPanel />
         </>
@@ -220,15 +251,34 @@ export function MatchScreen() {
 
       {phase === 'live' && humanKeeps(state) && (
         <div className="turn-tag turn-tag--keeper" data-testid="keeper-hint">
-          ATAJA: <b>{mode === 'local' ? sides[keeper].name : 'VOS'}</b> · {coarse ? 'tocá donde te querés tirar' : 'apuntá y hacé clic o Espacio'} en el momento justo
+          ATAJA: <b>{mode === 'local' ? sides[keeper].name : 'VOS'}</b> · {coarse ? 'tocá donde te querés tirar' : 'apuntá y hacé clic o Espacio'}{' '}
+          {mode === 'online' ? 'antes del remate' : 'en el momento justo'}
         </div>
+      )}
+
+      {phase === 'wait' && mode === 'online' && online && (
+        <div className="wait-card" data-testid="online-wait">
+          {match.finished ? null : online.myShot ? (
+            <>Tiro enviado. Esperando…</>
+          ) : (
+            <>
+              <b>{sides[shooter].name}</b> está apuntando · <Countdown deadlineAt={online.deadlineAt} />
+              <span className="wait-card__hint">Después atajás vos: {coarse ? 'tocá' : 'clic o Espacio'} antes del remate.</span>
+            </>
+          )}
+        </div>
+      )}
+
+      {mode === 'online' && online?.opponentAway && phase !== 'finished' && (
+        <OpponentAway since={online.opponentAway.since} graceSeconds={online.opponentAway.graceSeconds} />
       )}
 
       {phase === 'result' && lastOutcome && (
         <>
           <div className={`result-banner ${OUTCOME_TEXT[lastOutcome].cls}`} data-testid="result-banner" data-outcome={lastOutcome}>
-            {OUTCOME_TEXT[lastOutcome].title}
+            {mode === 'online' && online?.timeoutKick ? 'SIN TIRO' : OUTCOME_TEXT[lastOutcome].title}
           </div>
+          {mode === 'online' && online?.timeoutKick && <div className="verdict is-bad">No pateó a tiempo: cuenta como errado</div>}
           {lastVerdict && mode === 'practice' && drill !== 'free' && (
             <div className={`verdict ${lastVerdict.success ? 'is-ok' : 'is-bad'}`} data-testid="drill-verdict">
               {lastVerdict.success ? `✓ ¡Bien! +${lastVerdict.points}` : `✕ ${lastVerdict.reason}${lastVerdict.points ? ` · +${lastVerdict.points}` : ''}`}
@@ -278,7 +328,26 @@ export function MatchScreen() {
         </Modal>
       )}
 
-      {phase === 'finished' && versus && match.winner !== null && (
+      {phase === 'finished' && mode === 'online' && online?.ended && (
+        <Modal testId="finished">
+          <span className="modal__kicker">FINAL · PARTIDA ONLINE</span>
+          <h2 className="modal__title modal__title--win">
+            {online.ended.winner === null ? 'PARTIDA ANULADA' : online.ended.winner === online.you ? '¡GANASTE!' : `GANÓ ${sides[online.ended.winner].name.toUpperCase()}`}
+          </h2>
+          <p className="modal__score">{online.ended.score.join(' - ')}</p>
+          <p className="modal__text">
+            {online.ended.reason === 'abandono' && 'La partida terminó por abandono. '}
+            {online.ended.reason === 'desconexion' && 'La partida terminó por desconexión. '}
+            {online.ended.saved ? `Partida registrada · +${online.ended.xp[online.you]} XP` : 'Esta partida no se registró.'}
+          </p>
+          <div className="modal__actions">
+            <button type="button" className="btn btn--ghost" onClick={goToMenu} data-testid="btn-menu">MENÚ</button>
+            <button type="button" className="btn btn--primary" onClick={() => goTo('online')} data-testid="btn-play-again">JUGAR OTRA</button>
+          </div>
+        </Modal>
+      )}
+
+      {phase === 'finished' && versus && mode !== 'online' && match.winner !== null && (
         <Modal testId="finished">
           <span className="modal__kicker">FINAL DEL PARTIDO</span>
           <h2 className="modal__title modal__title--win">
@@ -328,10 +397,26 @@ export function MatchScreen() {
       {confirmExit && (
         <Modal top testId="confirm-exit">
           <h2 className="modal__title">¿SALIR DE LA PARTIDA?</h2>
-          <p className="modal__text">{mode === 'practice' ? 'Se pierden las estadísticas de este entrenamiento.' : 'Se pierde el resultado de esta partida.'}</p>
+          <p className="modal__text">
+            {mode === 'practice'
+              ? 'Se pierden las estadísticas de este entrenamiento.'
+              : mode === 'online'
+                ? 'Si salís ahora, perdés la partida por abandono.'
+                : 'Se pierde el resultado de esta partida.'}
+          </p>
           <div className="modal__actions">
             <button type="button" className="btn btn--ghost" onClick={() => setConfirmExit(false)}>SEGUIR JUGANDO</button>
-            <button type="button" className="btn btn--danger" onClick={goToMenu} data-testid="btn-confirm-exit">SALIR</button>
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={() => {
+                if (mode === 'online' && phase !== 'finished') onlineSender.leave();
+                goToMenu();
+              }}
+              data-testid="btn-confirm-exit"
+            >
+              {mode === 'online' ? 'ABANDONAR' : 'SALIR'}
+            </button>
           </div>
         </Modal>
       )}

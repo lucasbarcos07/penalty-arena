@@ -66,3 +66,8 @@ export const KEEPER_HALF_SPAN = 1.0;
 /** Ventana válida para tirarse, relativa a la línea de tiempo. */
 export const KEEPER_EARLIEST_DIVE = 0;
 export const KEEPER_LATEST_DIVE = KICK_TIME + 1.5;
+
+/** En ONLINE el arquero debe tirarse a más tardar en el remate (+ margen), porque el tiro
+ * se revela recién después de su decisión: así nadie puede reaccionar leyendo la red. */
+export const KEEPER_ONLINE_GRACE = 0.08;
+export const KEEPER_ONLINE_LATEST_DIVE = KICK_TIME + KEEPER_ONLINE_GRACE;

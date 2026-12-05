@@ -17,11 +17,11 @@ test.describe('menú principal', () => {
     await expect(page.getByTestId('main-menu')).toBeVisible();
     await expect(page.locator('canvas')).toBeVisible();
     await expect(page.getByRole('img', { name: 'PENALTY ARENA' })).toBeVisible();
-    for (const id of ['btn-bot', 'btn-local', 'btn-training', 'btn-profile', 'btn-settings', 'btn-my-club']) {
+    for (const id of ['btn-bot', 'btn-local', 'btn-online', 'btn-training', 'btn-profile', 'btn-settings', 'btn-my-club']) {
       await expect(page.getByTestId(id)).toBeEnabled();
     }
     const locked: [string, number][] = [
-      ['btn-online', 3], ['btn-compete', 7], ['btn-leagues', 6], ['btn-fans', 5], ['btn-custom', 8],
+      ['btn-compete', 7], ['btn-leagues', 6], ['btn-fans', 5], ['btn-custom', 8],
     ];
     for (const [id, stage] of locked) {
       const b = page.getByTestId(id);
@@ -213,5 +213,15 @@ test.describe('Etapa 4: bot y entrenamiento', () => {
     await page.getByTestId('drill-power').click();
     await page.getByTestId('btn-start').click();
     await expect(page.getByTestId('power-band')).toBeVisible();
+  });
+});
+
+test.describe('Etapa 3: online', () => {
+  test('sin cuenta, JUGAR ONLINE pide iniciar sesión', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-online').click();
+    await expect(page.getByTestId('online-screen')).toContainText('necesitás una cuenta');
+    await page.getByTestId('online-login').click();
+    await expect(page.getByTestId('auth-screen')).toBeVisible();
   });
 });

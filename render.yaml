@@ -1,0 +1,23 @@
+# Blueprint de Render para el servidor de partidas (plan gratuito).
+services:
+  - type: web
+    name: penalty-arena-server
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @pa/backend start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CORS_ORIGINS
+        value: https://penalty-arena-coral.vercel.app
+      - key: SUPABASE_URL
+        value: https://gimcyfxkicujqxwvbdlm.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_OJiopWv-vT0DccCEuVlYnw_AP0elQ5r
+      # Clave secreta de Supabase: la carga el dueño del proyecto en el panel de Render.
+      - key: SUPABASE_SECRET_KEY
+        sync: false
