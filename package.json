@@ -1,0 +1,30 @@
+{
+  "name": "penalty-arena",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PENALTY ARENA — videojuego web 3D de penales con identidad del fútbol uruguayo",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @pa/frontend dev",
+    "build": "pnpm -r --filter ./shared --filter ./game-engine --filter ./frontend run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "pnpm -r run test",
+    "test:e2e": "pnpm --filter @pa/frontend test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "typescript": "~5.7.2",
+    "typescript-eslint": "^8.19.0",
+    "vitest": "^3.2.7"
+  },
+  "type": "module"
+}

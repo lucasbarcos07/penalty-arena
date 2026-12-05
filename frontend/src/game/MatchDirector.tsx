@@ -1,0 +1,167 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect } from 'react';
+import * as THREE from 'three';
+import { AIM_U_LIMIT, AIM_V_MAX, GOAL_LINE_Z } from '@pa/game-engine';
+import {
+  goalPointToKeeperDir,
+  goalPointToShooterAim,
+  keyToDirection,
+  moveAimWithKeys,
+  powerFromHold,
+  stepCurve,
+} from '../input/controls';
+import { cancelCharge, releaseShot, startCharge } from './actions';
+import { live } from './live';
+import { NEXT_KICK_DELAY, RESULT_BANNER_DELAY, useGame } from './store';
+
+const goalPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), GOAL_LINE_Z);
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const hit = new THREE.Vector3();
+
+/** Avanza la línea de tiempo del penal y aplica los controles de teclado continuos. */
+export function MatchDirector() {
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const s = useGame.getState();
+    if (s.screen !== 'match') return;
+
+    if (s.phase === 'aim') {
+      live.aim = moveAimWithKeys(live.aim, live.keys, dt, { u: AIM_U_LIMIT, vMax: AIM_V_MAX });
+    } else if (s.phase === 'live' && s.mode === 'local' && live.keeper.diveTime === null) {
+      live.keeperDir = moveAimWithKeys(live.keeperDir, live.keys, dt, { u: 1, vMax: 1 });
+    }
+
+    if (live.charging) live.power = powerFromHold((performance.now() - live.chargeStart) / 1000);
+
+    if (live.running && live.result) {
+      live.t += dt;
+      const decided = live.result.decidedAt;
+      if (s.phase === 'live' && live.t >= decided + RESULT_BANNER_DELAY) s.showResult();
+      else if (s.phase === 'result' && live.t >= decided + NEXT_KICK_DELAY) s.finishKick();
+    }
+  });
+  return null;
+}
+
+/** Traduce mouse, toque y teclado a acciones del juego. */
+export function InputBridge() {
+  const gl = useThree((st) => st.gl);
+  const camera = useThree((st) => st.camera);
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const pointersDown = new Set<number>();
+
+    const projectToGoal = (e: PointerEvent | WheelEvent): THREE.Vector3 | null => {
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.ray.intersectPlane(goalPlane, hit);
+    };
+
+    const keeperCanAim = () => {
+      const s = useGame.getState();
+      return s.phase === 'live' && s.mode === 'local' && live.keeper.diveTime === null;
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const s = useGame.getState();
+      const active = e.pointerType === 'mouse' || pointersDown.has(e.pointerId);
+      if (!active) return;
+      const p = projectToGoal(e);
+      if (!p) return;
+      if (s.phase === 'aim') live.aim = goalPointToShooterAim(p.x, p.y);
+      else if (keeperCanAim()) live.keeperDir = goalPointToKeeperDir(p.x, p.y);
+    };
+
+    const onDown = (e: PointerEvent) => {
+      pointersDown.add(e.pointerId);
+      const s = useGame.getState();
+      const p = projectToGoal(e);
+      if (s.phase === 'aim') {
+        if (p) live.aim = goalPointToShooterAim(p.x, p.y);
+        if (e.pointerType === 'mouse' && e.button === 0) startCharge();
+      } else if (keeperCanAim()) {
+        if (p) live.keeperDir = goalPointToKeeperDir(p.x, p.y);
+        s.keeperDive();
+      }
+    };
+
+    const onUp = (e: PointerEvent) => {
+      pointersDown.delete(e.pointerId);
+      if (e.pointerType === 'mouse' && e.button === 0) releaseShot();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      const s = useGame.getState();
+      if (s.phase !== 'aim') return;
+      e.preventDefault();
+      s.setCurve(stepCurve(s.curve, e.deltaY > 0 ? 1 : -1));
+    };
+
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (typing(e)) return;
+      const s = useGame.getState();
+      if (s.screen !== 'match') return;
+      const dir = keyToDirection(e.code);
+      if (dir) {
+        live.keys[dir] = true;
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (s.phase === 'aim') startCharge();
+        else if (keeperCanAim()) s.keeperDive();
+      } else if (e.code === 'KeyQ' && s.phase === 'aim') {
+        s.setCurve(stepCurve(s.curve, -1));
+      } else if (e.code === 'KeyE' && s.phase === 'aim') {
+        s.setCurve(stepCurve(s.curve, 1));
+      } else if (e.code === 'Enter') {
+        if (s.phase === 'intro') s.confirmIntro();
+        else if (s.phase === 'handoff') s.beginLive();
+      } else if (e.code === 'Escape' && live.charging) {
+        cancelCharge();
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const dir = keyToDirection(e.code);
+      if (dir) live.keys[dir] = false;
+      if (e.code === 'Space') releaseShot();
+    };
+
+    const onBlur = () => {
+      live.keys = { left: false, right: false, up: false, down: false };
+      cancelCharge();
+    };
+
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [gl, camera]);
+
+  return null;
+}
