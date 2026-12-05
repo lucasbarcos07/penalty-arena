@@ -24,8 +24,8 @@
 ## Etapa 2: cuentas, perfiles y clubes
 - **Base de datos (Supabase, proyecto `penalty-arena`, São Paulo, plan gratuito)**: `divisions`, `clubs`, `club_kits`, `division_memberships` (con historial), `profiles`, `player_statistics`, vista `clubs_current`, función `username_available`. Migraciones en `database/supabase/migrations/`.
 - **Seguridad**: RLS en todas las tablas; clubes/camisetas/divisiones solo lectura; cada usuario solo puede modificar `username`, `avatar_id`, `favorite_club_id` y `preferred_kit` de su propio perfil (permisos por columna). Estadísticas, nivel y experiencia no son editables desde el navegador. Probado con `database/tests/rls_profiles.sql`. Revisor de seguridad de Supabase: sin advertencias.
-- **Cuenta**: registro e inicio de sesión con correo y contraseña, verificación de correo, recuperación de contraseña, cierre de sesión. Botón de Google listo (falta activar el proveedor con credenciales de Google Cloud).
-- **Perfil**: nombre de usuario único (verificación en vivo), 12 avatares originales, club y camiseta, nivel/experiencia, estadísticas competitivas (en 0 hasta la Etapa 3), nivel del bot adaptativo.
+- **Cuenta** (cambiado a pedido el 5/12): registro e inicio de sesión con **nombre de usuario y contraseña**, sin correo ni Google. Internamente Supabase usa un correo derivado del usuario (`<usuario>@jugadores.penalty-arena-coral.vercel.app`, nunca recibe mensajes); la confirmación por correo está desactivada. El usuario es único (sin distinguir mayúsculas) y queda fijo. Desde el perfil se cambia el avatar y la contraseña. **No hay recuperación automática**: el administrador puede reiniciar una contraseña (ver `documentation/ADMIN.md`). Probado en el sitio publicado: crear cuenta → elegir club → cerrar sesión → volver a entrar.
+- **Perfil**: nombre de usuario único (verificación en vivo al registrarse), 12 avatares originales, club y camiseta, nivel/experiencia, estadísticas competitivas (en 0 hasta la Etapa 3), nivel del bot adaptativo.
 - **SELECCIONAR CLUB** rediseñada: buscador sin tildes, pestañas Primera/Segunda (Serie A y B), grilla con **escudos originales generados** por club, ficha con escudo grande, paleta y camisetas titular/alternativa (frente y espalda). En celular la ficha aparece como hoja inferior. Los invitados pueden elegir club (se guarda en el dispositivo y pasa a la cuenta al registrarse).
 - Los clubes se leen de la base de datos (configurables por temporada) con respaldo local si no hay conexión.
 
@@ -34,10 +34,11 @@
 - **JUGAR CONTRA BOT**: partido completo (patear y atajar), sin pantalla de traspaso. No suma a rankings. Lo aprendido se guarda en el dispositivo.
 - **ENTRENAMIENTO**: Penales libres, Dirección (arco vacío + objetivo), Potencia (franja pedida), Efecto (objetivo con al menos 50 % de efecto) y Atajadas (patea el bot del nivel elegido). Series de 10 con puntaje.
 
-## Pendiente de configuración (requiere tu cuenta)
-1. ~~URL del sitio en Supabase Auth~~ ✅ Configurado el 5/12: Site URL `https://penalty-arena-coral.vercel.app` y Redirect URL `https://penalty-arena-coral.vercel.app/**`. Verificado: el juego publicado se comunica con Supabase Auth.
-2. **Google**: crear credenciales OAuth en Google Cloud y cargarlas en Supabase (Authentication → Providers → Google).
-3. **Correos**: el servidor de correo incluido en Supabase tiene un límite muy bajo (unos pocos correos por hora). Antes del lanzamiento conviene configurar un SMTP propio (por ejemplo Resend, con plan gratuito).
+## Configuración de Supabase Auth
+- ✅ Site URL y Redirect URL apuntando a `https://penalty-arena-coral.vercel.app`.
+- ✅ Confirmación por correo desactivada (cuentas con usuario y contraseña).
+- Google y correo: no se usan.
+- A futuro (Etapa 10): agregar CAPTCHA al registro y límites anti-abuso, porque crear cuentas es instantáneo y eso podría usarse para inflar rankings de clubes.
 
 ## Etapa 1: qué funciona de verdad
 
