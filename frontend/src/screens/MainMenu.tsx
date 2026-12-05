@@ -3,7 +3,7 @@ import { myClubChoice, useSession } from '../auth/session';
 import { useClubs } from '../clubs/clubsStore';
 import { Crest } from '../clubs/Crest';
 import { useGame } from '../game/store';
-import { MenuButton } from '../ui/components';
+import { FullscreenButton, MenuButton } from '../ui/components';
 import { Icon } from '../ui/Icons';
 import { Logo } from '../ui/Logo';
 
@@ -72,6 +72,7 @@ export function MainMenu() {
       <div className="menu__top">
         <Logo />
         <ProfileCard />
+        <FullscreenButton />
       </div>
 
       <nav className="menu__grid" aria-label="Menú principal">

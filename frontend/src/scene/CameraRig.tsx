@@ -22,9 +22,10 @@ export function CameraRig() {
 
   useFrame(({ clock }, delta) => {
     const { screen, phase } = useGame.getState();
-    const portrait = size.height > size.width;
+    const aspect = size.width / Math.max(1, size.height);
+    const portrait = aspect < 1;
     const persp = camera as THREE.PerspectiveCamera;
-    const wantFov = portrait ? 68 : 50;
+    const wantFov = portrait ? 62 : 50;
     if (Math.abs(persp.fov - wantFov) > 0.01) {
       persp.fov = wantFov;
       persp.updateProjectionMatrix();
@@ -36,7 +37,12 @@ export function CameraRig() {
       targetLook.set(0, 1.5, 6);
     } else {
       targetPos.copy(SHOOTER_CAM);
-      if (portrait) targetPos.set(-0.3, 2.2, -8.2);
+      if (portrait) {
+        // En vertical: acercar la cámara para que el arco (+ margen) ocupe el ancho de la pantalla.
+        const halfH = Math.tan(THREE.MathUtils.degToRad(wantFov / 2)) * aspect;
+        const dist = 5.2 / halfH;
+        targetPos.set(-0.2, 1.7, Math.min(-2.2, GOAL_LINE_Z - dist));
+      }
       targetLook.copy(SHOOTER_LOOK);
       if (live.running && live.t > KICK_TIME) {
         const b = sampleBall(live.result, live.t);

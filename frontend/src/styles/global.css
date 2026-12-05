@@ -408,3 +408,49 @@ input, select { -webkit-user-select: text; user-select: text; }
 .history__res { font-family: var(--font-sport); font-size: 11px; letter-spacing: 0.1em; }
 .history__score { font-family: var(--font-display); font-size: 20px; }
 .history__date { font-size: 11.5px; color: var(--muted); }
+
+/* =================== Celular: ajustes de juego =================== */
+* { -webkit-touch-callout: none; }
+input, textarea { -webkit-touch-callout: default; }
+button { touch-action: manipulation; }
+.fs-btn { font-size: 20px; padding: 4px 12px; flex: none; }
+.menu__top .fs-btn { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
+@media (max-width: 760px) and (orientation: portrait) {
+  .match__top { flex-direction: row; align-items: center; gap: 8px; }
+  .match__top > .btn { align-self: center; }
+  .match__exit-label { display: none; }
+  .match__top .score-hud { flex: 1; min-width: 0; margin: 0; }
+  .score-hud__team { padding: 4px 6px; gap: 5px; }
+  .score-hud__code { font-size: 18px; }
+  .dot { width: 7px; height: 7px; }
+  .score-hud__dots { gap: 3px; }
+  .score-hud__score { font-size: 28px; padding: 0 8px; }
+  .turn-tag { font-size: 12px; margin-top: 8px; padding: 5px 12px; text-align: center; }
+  .hint { font-size: 11px; padding: 4px 10px; }
+  .aim-panel { width: 100%; gap: 8px; padding-bottom: 4px; }
+  .aim-panel__row { display: grid; width: 100%; grid-template-columns: 1fr auto; grid-template-areas: "power power" "curve kick"; align-items: center; gap: 10px; }
+  .aim-panel .power-bar { grid-area: power; width: 100%; }
+  .aim-panel .curve-control { grid-area: curve; justify-self: stretch; justify-content: space-between; }
+  .aim-panel .curve-control__meter { flex: 1; width: auto; }
+  .aim-panel .kick-btn { grid-area: kick; width: 92px; height: 92px; }
+  .curve-control__btn { width: 46px; height: 46px; font-size: 16px; }
+  .practice-hud { padding: 6px 10px; }
+  .practice-hud__stats { gap: 8px; font-size: 11px; }
+  .practice-hud__stats b { font-size: 18px; }
+  .result-banner { top: 30%; }
+  .wait-card { font-size: 14px; text-align: center; }
+  .modal__card { padding: 18px 16px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .match { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .score-hud__team { padding: 3px 10px; }
+  .score-hud__score { font-size: 30px; }
+  .turn-tag { margin-top: 4px; font-size: 12px; padding: 4px 12px; }
+  .hint { display: none; }
+  .aim-panel { gap: 4px; }
+  .curve-control__btn { width: 44px; height: 44px; }
+  .power-bar { width: min(260px, 36vw); }
+  .modal__card { max-height: calc(100vh - 20px); padding: 14px 18px; }
+  .modal__title { font-size: 26px; margin: 2px 0 6px; }
+  .modal__actions { margin-top: 10px; }
+}

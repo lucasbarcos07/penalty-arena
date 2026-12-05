@@ -54,6 +54,11 @@ export function InputBridge() {
   useEffect(() => {
     const el = gl.domElement;
     const pointersDown = new Set<number>();
+    /** Última posición de cada dedo, para apuntar arrastrando (movimiento relativo, preciso). */
+    const lastTouch = new Map<number, { x: number; y: number }>();
+    /** Sensibilidad: cruzar todo el ancho de la pantalla mueve la mira ~2,6 unidades (casi palo a palo). */
+    const TOUCH_SENS_X = 2.6;
+    const TOUCH_SENS_Y = 2.0;
 
     const projectToGoal = (e: PointerEvent | WheelEvent): THREE.Vector3 | null => {
       const r = el.getBoundingClientRect();
@@ -71,6 +76,17 @@ export function InputBridge() {
       const s = useGame.getState();
       const active = e.pointerType === 'mouse' || pointersDown.has(e.pointerId);
       if (!active) return;
+      if (e.pointerType !== 'mouse' && s.phase === 'aim') {
+        const last = lastTouch.get(e.pointerId);
+        lastTouch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!last) return;
+        const r = el.getBoundingClientRect();
+        // Dedo a la derecha ⇒ mira a la derecha de la pantalla (eje x del mundo invertido).
+        const u = live.aim.u - ((e.clientX - last.x) / r.width) * TOUCH_SENS_X;
+        const v = live.aim.v - ((e.clientY - last.y) / r.height) * TOUCH_SENS_Y;
+        live.aim = { u: Math.max(-AIM_U_LIMIT, Math.min(AIM_U_LIMIT, u)), v: Math.max(0, Math.min(AIM_V_MAX, v)) };
+        return;
+      }
       const p = projectToGoal(e);
       if (!p) return;
       if (s.phase === 'aim') live.aim = goalPointToShooterAim(p.x, p.y);
@@ -82,8 +98,18 @@ export function InputBridge() {
       const s = useGame.getState();
       const p = projectToGoal(e);
       if (s.phase === 'aim') {
-        if (p) live.aim = goalPointToShooterAim(p.x, p.y);
-        if (e.pointerType === 'mouse' && e.button === 0) startCharge();
+        if (e.pointerType === 'mouse') {
+          if (p) live.aim = goalPointToShooterAim(p.x, p.y);
+          if (e.button === 0) startCharge();
+        } else {
+          // Tocar el arco salta a ese punto; tocar fuera no mueve la mira (se apunta arrastrando).
+          lastTouch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (p) {
+            const a = goalPointToShooterAim(p.x, p.y);
+            const onGoal = Math.abs(p.x) <= 3.9 && p.y >= -0.2 && p.y <= 2.7;
+            if (onGoal) live.aim = a;
+          }
+        }
       } else if (keeperCanAim()) {
         if (p) live.keeperDir = goalPointToKeeperDir(p.x, p.y);
         s.keeperDive();
@@ -92,6 +118,7 @@ export function InputBridge() {
 
     const onUp = (e: PointerEvent) => {
       pointersDown.delete(e.pointerId);
+      lastTouch.delete(e.pointerId);
       if (e.pointerType === 'mouse' && e.button === 0) releaseShot();
     };
 

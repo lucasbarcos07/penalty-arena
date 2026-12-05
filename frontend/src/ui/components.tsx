@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { KitDesign } from '@pa/shared';
 import { OVERPOWER_THRESHOLD } from '@pa/game-engine';
 import { live } from '../game/live';
@@ -102,3 +102,28 @@ export function Modal({ children, opaque = false, top = false, testId }: { child
 
 export const isCoarsePointer = (): boolean =>
   typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+/** Botón de pantalla completa (solo donde el navegador lo permite, p. ej. Android). */
+export function FullscreenButton() {
+  const [full, setFull] = useState(typeof document !== 'undefined' && !!document.fullscreenElement);
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  if (typeof document === 'undefined' || !document.fullscreenEnabled || !isCoarsePointer()) return null;
+  return (
+    <button
+      type="button"
+      className="btn btn--ghost btn--small fs-btn"
+      aria-label={full ? 'Salir de pantalla completa' : 'Pantalla completa'}
+      data-testid="btn-fullscreen"
+      onClick={() => {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      }}
+    >
+      {full ? '⤡' : '⤢'}
+    </button>
+  );
+}

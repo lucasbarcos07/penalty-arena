@@ -15,7 +15,7 @@ import { drillInfo } from '../game/drills';
 import { live } from '../game/live';
 import { botShoots, humanKeeps, onlineSender, useGame, type Side } from '../game/store';
 import { CURVE_STEP } from '../input/controls';
-import { isCoarsePointer, KitSwatch, Modal, PowerBar } from '../ui/components';
+import { FullscreenButton, isCoarsePointer, KitSwatch, Modal, PowerBar } from '../ui/components';
 
 const OUTCOME_TEXT = {
   goal: { title: '¡GOOOL!', cls: 'is-goal' },
@@ -148,7 +148,7 @@ function AimPanel() {
       <DrillGoal />
       <p className="hint">
         {coarse
-          ? 'Arrastrá sobre el arco para apuntar · mantené PATEAR para cargar y soltá'
+          ? 'Arrastrá el dedo en cualquier parte para apuntar · mantené PATEAR y soltá'
           : 'Mouse: apuntá · mantené clic para cargar y soltá · Teclado: flechas/WASD + Espacio · Q/E o rueda: efecto'}
       </p>
       <div className="aim-panel__row">
@@ -232,9 +232,10 @@ export function MatchScreen() {
   return (
     <div className="screen match" data-testid="match-screen" data-phase={phase}>
       <div className="match__top">
-        <button type="button" className="btn btn--ghost btn--small" onClick={() => setConfirmExit(true)} data-testid="btn-exit">
-          ✕ SALIR
+        <button type="button" className="btn btn--ghost btn--small match__exit" onClick={() => setConfirmExit(true)} data-testid="btn-exit" aria-label="Salir">
+          ✕<span className="match__exit-label"> SALIR</span>
         </button>
+        <FullscreenButton />
         {versus ? <ScoreHud /> : <PracticeHud />}
       </div>
 
