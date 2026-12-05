@@ -9,13 +9,13 @@ const DEFAULT_URL = 'https://gimcyfxkicujqxwvbdlm.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_OJiopWv-vT0DccCEuVlYnw_AP0elQ5r';
 
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || DEFAULT_URL;
-const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || DEFAULT_KEY;
+export const SUPABASE_PUBLISHABLE_KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || DEFAULT_KEY;
 
 let client: SupabaseClient | null = null;
 
 export function supabase(): SupabaseClient {
   if (!client) {
-    client = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
     });
   }

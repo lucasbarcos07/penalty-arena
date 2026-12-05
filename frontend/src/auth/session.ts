@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
-import { authErrorMessage, supabase } from '../lib/supabase';
+import { authErrorMessage, supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/supabase';
 
 export interface Profile {
   id: string;
@@ -69,6 +69,18 @@ interface SessionState {
   updateProfile: (patch: Partial<Pick<Profile, 'username' | 'avatar_id' | 'favorite_club_id' | 'preferred_kit'>>) => Promise<Result>;
   usernameAvailable: (name: string) => Promise<boolean>;
   setGuest: (patch: Partial<GuestPrefs>) => void;
+}
+
+/** Consulta la configuración pública de Supabase Auth para saber si Google está activado. */
+export async function googleEnabled(): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } });
+    if (!res.ok) return false;
+    const json = (await res.json()) as { external?: Record<string, boolean> };
+    return json.external?.google === true;
+  } catch {
+    return false;
+  }
 }
 
 export const USERNAME_RE = /^[a-zA-Z0-9_]{3,16}$/;
@@ -142,6 +154,11 @@ export const useSession = create<SessionState>()((set, get) => ({
   },
 
   signInWithGoogle: async () => {
+    // Si el proveedor no está activado, Supabase devuelve una página de error en JSON:
+    // lo comprobamos antes de redirigir para mostrar un mensaje claro.
+    if (!(await googleEnabled())) {
+      return { ok: false, error: 'El inicio de sesión con Google todavía no está activado. Por ahora usá tu correo.' };
+    }
     const { error } = await supabase().auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
