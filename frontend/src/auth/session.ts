@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
-import { authErrorMessage, supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/supabase';
+import { authErrorMessage, supabase } from '../lib/supabase';
 
 export interface Profile {
   id: string;
@@ -55,15 +55,11 @@ interface SessionState {
   profile: Profile | null;
   stats: PlayerStats | null;
   guest: GuestPrefs;
-  /** El usuario llegó desde el enlace de "recuperar contraseña". */
-  recovering: boolean;
 
   init: () => Promise<void>;
   refresh: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<Result>;
-  signUp: (email: string, password: string) => Promise<Result>;
-  signInWithGoogle: () => Promise<Result>;
-  sendPasswordReset: (email: string) => Promise<Result>;
+  signIn: (username: string, password: string) => Promise<Result>;
+  signUp: (username: string, password: string) => Promise<Result>;
   updatePassword: (password: string) => Promise<Result>;
   signOut: () => Promise<void>;
   updateProfile: (patch: Partial<Pick<Profile, 'username' | 'avatar_id' | 'favorite_club_id' | 'preferred_kit'>>) => Promise<Result>;
@@ -71,16 +67,14 @@ interface SessionState {
   setGuest: (patch: Partial<GuestPrefs>) => void;
 }
 
-/** Consulta la configuración pública de Supabase Auth para saber si Google está activado. */
-export async function googleEnabled(): Promise<boolean> {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } });
-    if (!res.ok) return false;
-    const json = (await res.json()) as { external?: Record<string, boolean> };
-    return json.external?.google === true;
-  } catch {
-    return false;
-  }
+/**
+ * Las cuentas se crean con nombre de usuario y contraseña (sin correo).
+ * Supabase Auth necesita un correo: usamos uno interno derivado del usuario,
+ * en un dominio propio del juego que nunca recibe mensajes.
+ */
+export const INTERNAL_EMAIL_DOMAIN = 'jugadores.penalty-arena-coral.vercel.app';
+export function usernameToEmail(username: string): string {
+  return `${username.trim().toLowerCase()}@${INTERNAL_EMAIL_DOMAIN}`;
 }
 
 export const USERNAME_RE = /^[a-zA-Z0-9_]{3,16}$/;
@@ -93,14 +87,12 @@ export const useSession = create<SessionState>()((set, get) => ({
   profile: null,
   stats: null,
   guest: loadGuest(),
-  recovering: false,
 
   init: async () => {
     if (initialized) return;
     initialized = true;
     const sb = supabase();
     sb.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') set({ recovering: true });
       set({ session });
       if (session) void get().refresh();
       else set({ profile: null, stats: null });
@@ -135,48 +127,45 @@ export const useSession = create<SessionState>()((set, get) => ({
     }
   },
 
-  signIn: async (email, password) => {
-    const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-    return error ? { ok: false, error: authErrorMessage(error) } : { ok: true };
-  },
-
-  signUp: async (email, password) => {
-    const { data, error } = await supabase().auth.signUp({
-      email: email.trim(),
-      password,
-      options: { emailRedirectTo: window.location.origin },
-    });
-    if (error) return { ok: false, error: authErrorMessage(error) };
-    if (!data.session) {
-      return { ok: true, info: 'Te enviamos un correo para confirmar tu cuenta. Abrí el enlace y volvé a iniciar sesión.' };
+  signIn: async (username, password) => {
+    const name = username.trim();
+    if (!USERNAME_RE.test(name)) return { ok: false, error: 'Usuario o contraseña incorrectos.' };
+    const { error } = await supabase().auth.signInWithPassword({ email: usernameToEmail(name), password });
+    if (error) {
+      const m = error.message.toLowerCase();
+      if (m.includes('invalid login credentials')) return { ok: false, error: 'Usuario o contraseña incorrectos.' };
+      return { ok: false, error: authErrorMessage(error) };
     }
     return { ok: true };
   },
 
-  signInWithGoogle: async () => {
-    // Si el proveedor no está activado, Supabase devuelve una página de error en JSON:
-    // lo comprobamos antes de redirigir para mostrar un mensaje claro.
-    if (!(await googleEnabled())) {
-      return { ok: false, error: 'El inicio de sesión con Google todavía no está activado. Por ahora usá tu correo.' };
+  signUp: async (username, password) => {
+    const name = username.trim();
+    if (!USERNAME_RE.test(name)) {
+      return { ok: false, error: 'El usuario debe tener entre 3 y 16 caracteres: letras, números o guion bajo.' };
     }
-    const { error } = await supabase().auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
+    if (password.length < 6) return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' };
+    if (!(await get().usernameAvailable(name))) return { ok: false, error: 'Ese nombre de usuario ya está en uso.' };
+    const { data, error } = await supabase().auth.signUp({
+      email: usernameToEmail(name),
+      password,
+      options: { data: { username: name } },
     });
-    return error ? { ok: false, error: authErrorMessage(error) } : { ok: true };
-  },
-
-  sendPasswordReset: async (email) => {
-    const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
-    return error
-      ? { ok: false, error: authErrorMessage(error) }
-      : { ok: true, info: 'Si existe una cuenta con ese correo, te llegará un enlace para elegir una contraseña nueva.' };
+    if (error) {
+      const m = error.message.toLowerCase();
+      if (m.includes('already registered') || m.includes('database error')) {
+        return { ok: false, error: 'Ese nombre de usuario ya está en uso.' };
+      }
+      return { ok: false, error: authErrorMessage(error) };
+    }
+    if (!data.session) return { ok: false, error: 'No se pudo iniciar la sesión. Probá entrar con tu usuario y contraseña.' };
+    return { ok: true };
   },
 
   updatePassword: async (password) => {
+    if (password.length < 6) return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' };
     const { error } = await supabase().auth.updateUser({ password });
     if (error) return { ok: false, error: authErrorMessage(error) };
-    set({ recovering: false });
     return { ok: true, info: 'Contraseña actualizada.' };
   },
 

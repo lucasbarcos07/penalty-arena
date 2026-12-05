@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { levelFromSkill } from '@pa/game-engine';
 import { Avatar, AVATARS } from '../auth/Avatar';
-import { myClubChoice, USERNAME_RE, useSession } from '../auth/session';
+import { myClubChoice, useSession } from '../auth/session';
 import { LEVEL_LABEL, loadBotProfile } from '../bot/botProfile';
 import { useClubs } from '../clubs/clubsStore';
 import { Crest } from '../clubs/Crest';
@@ -9,51 +9,22 @@ import { Jersey } from '../clubs/Jersey';
 import { useGame } from '../game/store';
 import { Modal } from '../ui/components';
 
-/** Editor de usuario y avatar. Se usa en el perfil y en el alta (onboarding). */
-function ProfileEditor({ onDone, submitLabel }: { onDone?: () => void; submitLabel: string }) {
+/** Editor de avatar (el nombre de usuario es fijo: se usa para iniciar sesión). */
+function AvatarEditor({ onDone }: { onDone: () => void }) {
   const profile = useSession((s) => s.profile);
   const updateProfile = useSession((s) => s.updateProfile);
-  const usernameAvailable = useSession((s) => s.usernameAvailable);
-  const [username, setUsername] = useState(profile?.username ?? '');
   const [avatar, setAvatar] = useState(profile?.avatar_id ?? 'a01');
-  const [status, setStatus] = useState<'idle' | 'checking' | 'ok' | 'taken' | 'invalid'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!username) return setStatus('idle');
-    if (!USERNAME_RE.test(username)) return setStatus('invalid');
-    if (username.toLowerCase() === profile?.username?.toLowerCase()) return setStatus('ok');
-    setStatus('checking');
-    const t = setTimeout(async () => setStatus((await usernameAvailable(username)) ? 'ok' : 'taken'), 350);
-    return () => clearTimeout(t);
-  }, [username, profile?.username, usernameAvailable]);
-
   const save = async () => {
     setBusy(true);
-    setError(null);
-    const r = await updateProfile({ username, avatar_id: avatar });
+    const r = await updateProfile({ avatar_id: avatar });
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    onDone?.();
+    onDone();
   };
-
-  const hint = {
-    idle: '3 a 16 caracteres: letras, números o guion bajo.',
-    checking: 'Comprobando…',
-    ok: '✓ Disponible',
-    taken: '✕ Ya está en uso',
-    invalid: '3 a 16 caracteres: letras, números o guion bajo.',
-  }[status];
-
   return (
     <div className="profile-editor">
-      <label className="field">
-        <span className="field__label">Nombre de usuario</span>
-        <input className="field__input" value={username} maxLength={16} onChange={(e) => setUsername(e.target.value.trim())} data-testid="username-input" />
-        <span className={`field__hint ${status === 'ok' ? 'is-ok' : status === 'taken' ? 'is-bad' : ''}`} data-testid="username-status">{hint}</span>
-      </label>
-      <span className="field__label">Avatar</span>
       <div className="avatar-grid" role="radiogroup" aria-label="Avatar">
         {AVATARS.map((a) => (
           <button key={a.id} type="button" role="radio" aria-checked={avatar === a.id} className="avatar-btn" onClick={() => setAvatar(a.id)}>
@@ -62,29 +33,44 @@ function ProfileEditor({ onDone, submitLabel }: { onDone?: () => void; submitLab
         ))}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="button" className="btn btn--primary" disabled={busy || status !== 'ok'} onClick={save} data-testid="btn-save-profile">
-        {busy ? 'GUARDANDO…' : submitLabel}
+      <button type="button" className="btn btn--primary" disabled={busy} onClick={save} data-testid="btn-save-avatar">
+        {busy ? 'GUARDANDO…' : 'GUARDAR'}
       </button>
     </div>
   );
 }
 
-/** Primer ingreso: elegir nombre de usuario único (obligatorio para jugar con cuenta). */
-export function OnboardingModal() {
-  const profile = useSession((s) => s.profile);
-  const openClubs = useGame((s) => s.openClubs);
-  if (!profile || profile.username) return null;
+function PasswordEditor({ onDone }: { onDone: () => void }) {
+  const updatePassword = useSession((s) => s.updatePassword);
+  const [p1, setP1] = useState('');
+  const [p2, setP2] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   return (
-    <Modal top testId="onboarding">
-      <span className="modal__kicker">BIENVENIDO A PENALTY ARENA</span>
-      <h2 className="modal__title">CREÁ TU PERFIL</h2>
-      <ProfileEditor
-        submitLabel="CONTINUAR"
-        onDone={() => {
-          if (!profile.favorite_club_id) openClubs('menu');
-        }}
-      />
-    </Modal>
+    <form
+      className="profile-editor"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (p1 !== p2) return setMsg({ ok: false, text: 'Las contraseñas no coinciden.' });
+        setBusy(true);
+        const r = await updatePassword(p1);
+        setBusy(false);
+        if (!r.ok) return setMsg({ ok: false, text: r.error });
+        setMsg({ ok: true, text: 'Contraseña actualizada.' });
+        setTimeout(onDone, 900);
+      }}
+    >
+      <label className="field">
+        <span className="field__label">Nueva contraseña</span>
+        <input className="field__input" type="password" minLength={6} required autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} />
+      </label>
+      <label className="field">
+        <span className="field__label">Repetir contraseña</span>
+        <input className="field__input" type="password" minLength={6} required autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} />
+      </label>
+      {msg && <p className={msg.ok ? 'form-info' : 'form-error'}>{msg.text}</p>}
+      <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? 'GUARDANDO…' : 'CAMBIAR CONTRASEÑA'}</button>
+    </form>
   );
 }
 
@@ -95,7 +81,7 @@ export function ProfileScreen() {
   const { profile, stats } = session;
   const choice = myClubChoice(session);
   const club = useClubs((s) => s.byId(choice.clubId));
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<'avatar' | 'password' | null>(null);
   const bot = loadBotProfile(profile?.id ?? null);
 
   if (!profile) return null;
@@ -121,10 +107,9 @@ export function ProfileScreen() {
           <Avatar id={profile.avatar_id} size={84} />
           <div className="profile__id">
             <span className="profile__username" data-testid="profile-username">{profile.username ?? 'Sin usuario'}</span>
-            <span className="profile__email">{session.session?.user.email}</span>
             <span className="profile__level">NIVEL {stats?.level ?? 1} · {stats?.experience ?? 0} XP</span>
           </div>
-          <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(true)} data-testid="btn-edit-profile">EDITAR</button>
+          <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing('avatar')} data-testid="btn-edit-profile">CAMBIAR AVATAR</button>
         </div>
 
         <section className="profile__club" style={{ ['--club' as string]: club?.home.primary ?? '#59c3ff' }}>
@@ -160,6 +145,7 @@ export function ProfileScreen() {
         </p>
 
         <div className="modal__actions">
+          <button type="button" className="btn btn--ghost" onClick={() => setEditing('password')} data-testid="btn-change-password">CAMBIAR CONTRASEÑA</button>
           <button type="button" className="btn btn--danger" onClick={async () => { await session.signOut(); goToMenu(); }} data-testid="btn-logout">
             CERRAR SESIÓN
           </button>
@@ -167,10 +153,10 @@ export function ProfileScreen() {
       </div>
       {editing && (
         <Modal top>
-          <h2 className="modal__title">EDITAR PERFIL</h2>
-          <ProfileEditor submitLabel="GUARDAR" onDone={() => setEditing(false)} />
+          <h2 className="modal__title">{editing === 'avatar' ? 'ELEGÍ TU AVATAR' : 'CAMBIAR CONTRASEÑA'}</h2>
+          {editing === 'avatar' ? <AvatarEditor onDone={() => setEditing(null)} /> : <PasswordEditor onDone={() => setEditing(null)} />}
           <div className="modal__actions">
-            <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(false)}>CANCELAR</button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(null)}>CANCELAR</button>
           </div>
         </Modal>
       )}

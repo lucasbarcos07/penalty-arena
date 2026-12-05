@@ -3,11 +3,11 @@ import { useSession } from '../auth/session';
 import { useClubs } from '../clubs/clubsStore';
 import { useGame } from '../game/store';
 import { GameCanvas } from '../scene/GameCanvas';
-import { AuthScreen, NewPasswordModal } from '../screens/AuthScreen';
+import { AuthScreen } from '../screens/AuthScreen';
 import { ClubSelectScreen } from '../screens/ClubSelectScreen';
 import { MainMenu } from '../screens/MainMenu';
 import { MatchScreen } from '../screens/MatchScreen';
-import { OnboardingModal, ProfileScreen } from '../screens/ProfileScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
 import { SettingsModal } from '../screens/SettingsModal';
 import { SetupScreen } from '../screens/SetupScreen';
 import { TrainingScreen } from '../screens/TrainingScreen';
@@ -26,7 +26,6 @@ export function App() {
   // El perfil requiere sesión: si se cierra, volvemos al menú.
   useEffect(() => {
     if (ready && screen === 'profile' && !profile) goTo('menu');
-    if (screen === 'auth' && profile) goTo('menu');
   }, [ready, screen, profile, goTo]);
 
   return (
@@ -42,8 +41,6 @@ export function App() {
         {screen === 'auth' && <AuthScreen />}
         {screen === 'profile' && <ProfileScreen />}
         <SettingsModal />
-        <OnboardingModal />
-        <NewPasswordModal />
       </div>
     </div>
   );

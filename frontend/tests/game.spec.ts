@@ -156,16 +156,17 @@ test.describe('Etapa 2: clubes y cuenta', () => {
     expect(errors).toEqual([]);
   });
 
-  test('pantalla de cuenta: iniciar sesión, crear cuenta y recuperar contraseña', async ({ page }) => {
+  test('pantalla de cuenta: usuario y contraseña, sin correo ni Google', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('btn-profile').click();
     await expect(page.getByTestId('auth-screen')).toBeVisible();
-    await expect(page.getByTestId('btn-google')).toBeVisible();
+    await expect(page.getByTestId('btn-google')).toHaveCount(0);
+    await expect(page.getByTestId('auth-username')).toBeVisible();
     await page.getByTestId('tab-signup').click();
-    await expect(page.getByTestId('auth-submit')).toHaveText('CREAR CUENTA');
-    await page.getByTestId('tab-login').click();
-    await page.getByText('¿Olvidaste tu contraseña?').click();
-    await expect(page.getByTestId('auth-submit')).toHaveText('ENVIAR ENLACE');
+    await expect(page.getByTestId('auth-password2')).toBeVisible();
+    await page.getByTestId('auth-username').fill('ab');
+    await expect(page.getByTestId('username-status')).toContainText('3 a 16');
+    await expect(page.getByTestId('auth-submit')).toBeDisabled();
   });
 });
 
