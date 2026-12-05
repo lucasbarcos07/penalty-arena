@@ -491,3 +491,17 @@ button { touch-action: manipulation; }
   .ranking__row { grid-template-columns: 34px auto 1fr auto; padding: 7px 9px; gap: 8px; }
   .ranking__pos { font-size: 18px; }
 }
+
+/* Pantallas con scroll (todas menos el partido): en celular el desplazamiento táctil
+   necesita que el contenedor reciba los toques; si no, el dedo "atraviesa" hasta el estadio. */
+.screen:not(.match) { pointer-events: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.screen:not(.match) .club-grid__scroll, .picker-modal .club-grid__scroll { touch-action: pan-y; }
+
+/* Celular: el botón para confirmar siempre a la vista, sin depender del scroll. */
+@media (max-width: 900px), (max-height: 520px) {
+  .setup__actions { position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); z-index: 2; margin: 16px -24px -24px; padding: 12px 24px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(8, 13, 26, 0) 0%, rgba(8, 13, 26, 0.92) 35%); border-radius: 0 0 14px 14px; }
+  .setup__actions .btn { width: 100%; }
+  .clubs__body .club-detail { max-height: 78dvh; padding-bottom: 0; }
+  .club-detail__cta { position: sticky; bottom: 0; margin-top: auto; flex: none; box-shadow: 0 -12px 24px rgba(10, 17, 32, 0.95); margin-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .picker-modal { height: min(70dvh, 620px); }
+}
