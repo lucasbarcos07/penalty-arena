@@ -132,6 +132,7 @@ export class Room {
       kit: p.profile.kit,
       connected: p.channel !== null,
       guest: p.profile.guest,
+      look: p.profile.look,
     };
   }
 

@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { sanitizeLook, type PlayerLook } from '@pa/shared';
 import { authErrorMessage, supabase } from '../lib/supabase';
 
 export interface Profile {
@@ -8,6 +9,16 @@ export interface Profile {
   avatar_id: string;
   favorite_club_id: string | null;
   preferred_kit: 'home' | 'away';
+  skin_tone: string;
+  hair_style: string;
+  hair_color: string;
+  shirt_name: string | null;
+}
+
+/** Apariencia del personaje guardada en el perfil. */
+export function profileLook(p: Profile | null): PlayerLook | null {
+  if (!p) return null;
+  return sanitizeLook({ skin: p.skin_tone, hairStyle: p.hair_style, hairColor: p.hair_color, shirtName: p.shirt_name });
 }
 
 export interface PlayerStats {
@@ -64,7 +75,7 @@ interface SessionState {
   signUp: (username: string, password: string) => Promise<Result>;
   updatePassword: (password: string) => Promise<Result>;
   signOut: () => Promise<void>;
-  updateProfile: (patch: Partial<Pick<Profile, 'username' | 'avatar_id' | 'favorite_club_id' | 'preferred_kit'>>) => Promise<Result>;
+  updateProfile: (patch: Partial<Pick<Profile, 'username' | 'avatar_id' | 'favorite_club_id' | 'preferred_kit' | 'skin_tone' | 'hair_style' | 'hair_color' | 'shirt_name'>>) => Promise<Result>;
   usernameAvailable: (name: string) => Promise<boolean>;
   setGuest: (patch: Partial<GuestPrefs>) => void;
 }
@@ -82,6 +93,7 @@ export function usernameToEmail(username: string): string {
 export const USERNAME_RE = /^[a-zA-Z0-9_]{3,16}$/;
 
 let initialized = false;
+const PROFILE_COLS = 'id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name';
 
 export const useSession = create<SessionState>()((set, get) => ({
   ready: false,
@@ -113,7 +125,7 @@ export const useSession = create<SessionState>()((set, get) => ({
     if (!uid) return;
     const sb = supabase();
     const [p, st] = await Promise.all([
-      sb.from('profiles').select('id,username,avatar_id,favorite_club_id,preferred_kit').eq('id', uid).maybeSingle(),
+      sb.from('profiles').select(PROFILE_COLS).eq('id', uid).maybeSingle(),
       sb
         .from('player_statistics')
         .select('level,experience,matches_played,wins,losses,goals,shots,saves,shots_faced,ranking_points,ranked_matches')
@@ -186,7 +198,7 @@ export const useSession = create<SessionState>()((set, get) => ({
       .from('profiles')
       .update(patch)
       .eq('id', uid)
-      .select('id,username,avatar_id,favorite_club_id,preferred_kit')
+      .select(PROFILE_COLS)
       .single();
     if (error) {
       if (error.code === '23505') return { ok: false, error: 'Ese nombre de usuario ya está en uso.' };

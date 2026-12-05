@@ -67,6 +67,7 @@ export function MainMenu() {
   const goTo = useGame((s) => s.goTo);
   const setSettingsOpen = useGame((s) => s.setSettingsOpen);
   const openRanking = useGame((s) => s.openRanking);
+  const openCharacter = useGame((s) => s.openCharacter);
   const profile = useSession((s) => s.profile);
 
   return (
@@ -90,7 +91,7 @@ export function MainMenu() {
           <MenuButton icon={I.bolt} label="COMPETIR" stage={7} testId="btn-compete" />
           <MenuButton icon={I.league} label="LIGAS" stage={6} testId="btn-leagues" />
           <MenuButton icon={I.fans} label="HINCHADAS" sub="Ranking de clubes por puntos" onClick={() => openRanking('clubs')} testId="btn-fans" />
-          <MenuButton icon={I.custom} label="PERSONALIZACIÓN" stage={8} testId="btn-custom" />
+          <MenuButton icon={I.custom} label="TU JUGADOR" sub={profile ? 'Piel, peinado y nombre' : 'Iniciá sesión para crearlo'} onClick={() => openCharacter('menu')} testId="btn-custom" />
           <MenuButton icon={I.gear} label="AJUSTES" sub="Calidad gráfica" onClick={() => setSettingsOpen(true)} testId="btn-settings" />
         </div>
       </nav>

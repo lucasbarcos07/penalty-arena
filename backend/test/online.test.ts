@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import type { ClientToServer, EndedEvent, MatchSnapshot, ResolvedEvent, RunupEvent, ServerToClient } from '@pa/shared';
 import { KICK_TIME } from '@pa/game-engine';
+import { DEFAULT_LOOK } from '@pa/shared';
 import { loadConfig, type ServerConfig } from '../src/config';
 import { MemoryRepository, TokenTableVerifier } from '../src/repo';
 import { createGameServer, type GameServer } from '../src/server';
@@ -59,9 +60,9 @@ const connected = (c: Client) => (c.connected ? Promise.resolve() : new Promise<
 beforeEach(async () => {
   repo = new MemoryRepository();
   for (const [id, name] of [['u-ana', 'Ana'], ['u-beto', 'Beto'], ['u-caro', 'Caro']] as const) {
-    repo.profiles.set(id, { userId: id, username: name, avatarId: 'a01', clubId: 'penarol', kit: 'home', guest: false });
+    repo.profiles.set(id, { userId: id, username: name, avatarId: 'a01', clubId: 'penarol', kit: 'home', guest: false, look: DEFAULT_LOOK });
   }
-  repo.profiles.set('u-sinperfil', { userId: 'u-sinperfil', username: null, avatarId: 'a01', clubId: null, kit: 'home', guest: false });
+  repo.profiles.set('u-sinperfil', { userId: 'u-sinperfil', username: null, avatarId: 'a01', clubId: null, kit: 'home', guest: false, look: DEFAULT_LOOK });
   server = createGameServer(cfg, new TokenTableVerifier(tokens), repo);
   port = await server.listen(0);
 });

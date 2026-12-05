@@ -36,6 +36,7 @@ function Lights({ shadows }: { shadows: boolean }) {
         shadow-camera-near={10}
         shadow-camera-far={70}
         shadow-bias={-0.0005}
+        shadow-normalBias={0.03}
       />
       <directionalLight position={[16, 22, 30]} intensity={0.8} color="#cfe0ff" />
     </>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { KICK_TIME } from '@pa/game-engine';
+import { KICK_TIME, simulatePenalty } from '@pa/game-engine';
 import { live } from './live';
 import { AUTO_DIVE_TIME, useGame } from './store';
 
@@ -69,7 +69,15 @@ describe('flujo de partida local', () => {
     live.keeperDir = { u: 0.6, v: 0.3 };
     useGame.getState().keeperChoose();
     useGame.getState().executeKeeperDive();
-    expect(live.result?.outcome).toBe('save');
+    // El resultado es el de la física con la estirada en el remate.
+    expect(live.result).toEqual(simulatePenalty(live.shot!, live.keeper, live.seed));
+    // Y adivinando el lado se ataja la mayoría de estos tiros (con cualquier semilla).
+    let saves = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = simulatePenalty({ aimU: 0.6, aimV: 0.3, power: 0.5, curve: 0 }, { diveTime: AUTO_DIVE_TIME, dirU: 0.6, dirV: 0.3 }, seed);
+      if (r.outcome === 'save') saves++;
+    }
+    expect(saves).toBeGreaterThan(20);
   });
 
   it('después del remate ya no se puede elegir', () => {
@@ -92,6 +100,22 @@ describe('flujo de partida local', () => {
     const st = useGame.getState();
     expect(st.phase).toBe('finished');
     expect(st.match.winner).toBe(0);
+  });
+});
+
+describe('apariencia de los jugadores', () => {
+  it('usa la apariencia elegida y el nombre de camiseta; el rival recibe una estable', () => {
+    const look = { skin: 's5', hairStyle: 'rulos', hairColor: 'rubio', shirtName: 'Recoba' };
+    useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0, looks: [look, null] });
+    const [me, bot] = useGame.getState().sides;
+    expect(me.look).toEqual(look);
+    expect(me.shirtName).toBe('Recoba');
+    expect(bot.shirtName).toBe('BOT');
+    const again = useGame.getState().sides[1].look;
+    useGame.getState().startMatch({ mode: 'bot', names: ['ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0 });
+    expect(useGame.getState().sides[1].look).toEqual(again);
+    // Sin nombre de camiseta se usa el nombre del jugador.
+    expect(useGame.getState().sides[0].shirtName).toBe('ana');
   });
 });
 

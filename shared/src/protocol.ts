@@ -1,3 +1,4 @@
+import type { PlayerLook } from './look';
 /**
  * Protocolo Socket.IO de PENALTY ARENA (Etapa 3).
  * Tipos compartidos por el servidor (backend/) y el cliente (frontend/).
@@ -28,6 +29,8 @@ export interface OnlinePlayer {
   connected: boolean;
   /** Jugador sin cuenta: no suma puntos. */
   guest: boolean;
+  /** Apariencia del personaje. */
+  look: PlayerLook;
 }
 
 export interface OnlineKick {

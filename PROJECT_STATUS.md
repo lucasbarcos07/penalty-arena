@@ -22,6 +22,12 @@
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
 
+## Gráficos de jugadores y personaje
+- **Modelo nuevo** (generado por código, original): torso con forma real y camiseta que lo envuelve (escudo genérico y número chico adelante; nombre y número grande atrás, con borde que contrasta para leerse sobre bastones), cuello con vivo, cabeza con ojos, cejas, nariz, boca y orejas, siete peinados, rodillas articuladas, botines con tapones, guantes de arquero y mangas largas para el arquero. Animación con flexión de rodillas, inclinación del cuerpo y movimiento de cabeza. Mejores sombras (sin "acné" de sombra).
+- **Tu jugador** (menú TU JUGADOR o Perfil → PERSONALIZAR JUGADOR): color de piel (6), peinado (7), color de pelo (8) y nombre en la camiseta (2 a 12 letras; vacío = nombre de usuario). Vista 3D girable, frente y espalda. Requiere cuenta.
+- Se guarda en `profiles` (`skin_tone`, `hair_style`, `hair_color`, `shirt_name`) con validación en la base de datos y permiso por columna. El servidor online lo manda al rival: en partidas online cada uno ve el jugador del otro. Bots, rivales locales e invitados reciben una apariencia variada y estable.
+- `frontend/qa/character.html` es una página de control visual solo para desarrollo (no se publica).
+
 ## Etapa 5: tabla general, hinchadas y online sin cuenta
 - **Tabla general (jugadores)**: puntos tipo Elo. Todos arrancan con 1000; ganarle a alguien con más puntos da más (máximo ±32 por partida) y nadie baja de 0. Solo aparecen quienes jugaron al menos una partida con puntos. Vista pública `ranking_players` (top 100 + "tu posición").
 - **Hinchadas (clubes)**: cada partida con puntos suma al club elegido por cada jugador: 3 si gana, 1 si pierde. Tabla `club_statistics`, vista pública `ranking_clubs` con cantidad de hinchas.

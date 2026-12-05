@@ -21,7 +21,7 @@ test.describe('menú principal', () => {
       await expect(page.getByTestId(id)).toBeEnabled();
     }
     const locked: [string, number][] = [
-      ['btn-compete', 7], ['btn-leagues', 6], ['btn-custom', 8],
+      ['btn-compete', 7], ['btn-leagues', 6],
     ];
     for (const [id, stage] of locked) {
       const b = page.getByTestId(id);
@@ -253,5 +253,15 @@ test.describe('Etapa 5: tabla general y hinchadas', () => {
     // Sin desbordes en pantalla.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow).toBe(false);
+  });
+});
+
+test.describe('Personaje', () => {
+  test('sin cuenta, TU JUGADOR pide iniciar sesión', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-custom').click();
+    await expect(page.getByTestId('character-screen')).toContainText('Iniciá sesión');
+    await page.getByTestId('character-login').click();
+    await expect(page.getByTestId('auth-screen')).toBeVisible();
   });
 });

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { DiveDecision, EndReason, OnlineOutcome, ShotDecision } from '@pa/shared';
+import { sanitizeLook, type DiveDecision, type EndReason, type OnlineOutcome, type PlayerLook, type ShotDecision } from '@pa/shared';
 
 export interface PlayerProfile {
   userId: string;
@@ -9,6 +9,7 @@ export interface PlayerProfile {
   kit: 'home' | 'away';
   /** Invitado sin cuenta: sus partidas no se registran ni suman puntos. */
   guest: boolean;
+  look: PlayerLook;
 }
 
 export interface SaveResult {
@@ -72,7 +73,7 @@ export class SupabaseRepository implements MatchRepository {
   async getProfile(userId: string): Promise<PlayerProfile | null> {
     const { data, error } = await this.admin
       .from('profiles')
-      .select('id,username,avatar_id,favorite_club_id,preferred_kit')
+      .select('id,username,avatar_id,favorite_club_id,preferred_kit,skin_tone,hair_style,hair_color,shirt_name')
       .eq('id', userId)
       .maybeSingle();
     if (error || !data) return null;
@@ -83,6 +84,12 @@ export class SupabaseRepository implements MatchRepository {
       clubId: data.favorite_club_id as string | null,
       kit: data.preferred_kit as 'home' | 'away',
       guest: false,
+      look: sanitizeLook({
+        skin: data.skin_tone as string,
+        hairStyle: data.hair_style as string,
+        hairColor: data.hair_color as string,
+        shirtName: data.shirt_name as string | null,
+      }),
     };
   }
 

@@ -18,67 +18,139 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 
 /**
  * Textura de camiseta generada por código (diseño original, no oficial).
- * Mitad izquierda del canvas = frente, mitad derecha = espalda (con número).
+ * Envuelve todo el torso: u 0→0,5 es el frente (de la derecha del jugador a su izquierda)
+ * y u 0,5→1 la espalda, con nombre y número. v 0 = cintura, v 1 = cuello.
  */
-export function kitTexture(kit: KitDesign, number: number, code: string): THREE.CanvasTexture {
-  const key = `${JSON.stringify(kit)}|${number}|${code}`;
+export function kitTexture(kit: KitDesign, number: number, code: string, name = ''): THREE.CanvasTexture {
+  const key = `${JSON.stringify(kit)}|${number}|${code}|${name}`;
   const cached = kitCache.get(key);
   if (cached) return cached;
-  const W = 512;
-  const H = 256;
+  const W = 1024;
+  const H = 512;
   const [c, ctx] = makeCanvas(W, H);
-  for (const half of [0, 1]) {
-    const x0 = half * (W / 2);
-    const w = W / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x0, 0, w, H);
-    ctx.clip();
-    ctx.fillStyle = kit.primary;
-    ctx.fillRect(x0, 0, w, H);
-    ctx.fillStyle = kit.secondary;
-    switch (kit.pattern) {
-      case 'stripes':
-        for (let i = 0; i < 6; i++) if (i % 2 === 1) ctx.fillRect(x0 + (i * w) / 6, 0, w / 6, H);
-        break;
-      case 'hoops':
-        for (let i = 0; i < 6; i++) if (i % 2 === 1) ctx.fillRect(x0, (i * H) / 6, w, H / 6);
-        break;
-      case 'halves':
-        ctx.fillRect(half === 0 ? x0 + w / 2 : x0, 0, w / 2, H);
-        break;
-      case 'sash': {
-        ctx.translate(x0 + w / 2, H / 2);
-        ctx.rotate(half === 0 ? -Math.PI / 4 : Math.PI / 4);
-        ctx.fillRect(-w, -22, w * 2, 44);
-        break;
-      }
-      case 'solid':
-        // vivos en cuello y mangas
-        ctx.fillRect(x0, 0, w, 10);
-        break;
+  const half = W / 2;
+  ctx.fillStyle = kit.primary;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = kit.secondary;
+  switch (kit.pattern) {
+    case 'stripes': {
+      // Bastones verticales continuos alrededor del cuerpo (8 por lado).
+      const n = 16;
+      for (let i = 0; i < n; i++) if (i % 2 === 1) ctx.fillRect((i * W) / n, 0, W / n, H);
+      break;
     }
-    ctx.restore();
+    case 'hoops':
+      for (let i = 0; i < 7; i++) if (i % 2 === 1) ctx.fillRect(0, (i * H) / 7, W, H / 7);
+      break;
+    case 'halves':
+      // Lado izquierdo del jugador (frente y espalda) en el color secundario.
+      ctx.fillRect(W * 0.25, 0, W * 0.5, H);
+      break;
+    case 'sash':
+      for (const x0 of [0, half]) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0, 0, half, H);
+        ctx.clip();
+        ctx.translate(x0 + half / 2, H / 2);
+        ctx.rotate(x0 === 0 ? Math.PI / 5 : -Math.PI / 5);
+        ctx.fillRect(-half, -40, half * 2, 80);
+        ctx.restore();
+      }
+      break;
+    case 'solid':
+      break;
   }
-  // Frente: código del club pequeño. Espalda: número grande.
-  const accentStroke = (fill: string) => {
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 4;
+  // Vivos: cuello y ruedo con el color de detalle; costuras laterales.
+  ctx.fillStyle = kit.accent;
+  ctx.fillRect(0, 0, W, 14);
+  ctx.fillRect(0, H - 10, W, 10);
+  ctx.globalAlpha = 0.5;
+  for (const x of [0, half, W]) ctx.fillRect(x - 5, 0, 10, H);
+  ctx.globalAlpha = 1;
+
+  // Sombreado de tela: más oscuro hacia los costados y la cintura, pliegues suaves.
+  const sideShade = ctx.createLinearGradient(0, 0, W, 0);
+  for (const [stop, a] of [[0, 0.22], [0.25, 0], [0.5, 0.22], [0.75, 0], [1, 0.22]] as const) sideShade.addColorStop(stop, `rgba(0,0,0,${a})`);
+  ctx.fillStyle = sideShade;
+  ctx.fillRect(0, 0, W, H);
+  const vShade = ctx.createLinearGradient(0, 0, 0, H);
+  vShade.addColorStop(0, 'rgba(255,255,255,0.06)');
+  vShade.addColorStop(0.6, 'rgba(0,0,0,0)');
+  vShade.addColorStop(1, 'rgba(0,0,0,0.18)');
+  ctx.fillStyle = vShade;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 14; i++) {
+    const x = (i * 73.3) % W;
+    ctx.beginPath();
+    ctx.moveTo(x, H * 0.55);
+    ctx.quadraticCurveTo(x + 18, H * 0.78, x - 6, H);
+    ctx.stroke();
+  }
+
+  // Textos: el canvas se estira más en horizontal que en vertical sobre el torso.
+  const STRETCH = 1.3;
+  const lum = (hex: string) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   };
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  accentStroke(kit.accent);
-  ctx.font = 'bold 26px Oswald, Arial, sans-serif';
-  ctx.strokeText(code, W * 0.25 + 40, 70);
-  ctx.fillText(code, W * 0.25 + 40, 70);
-  ctx.font = 'bold 130px Oswald, Arial, sans-serif';
-  ctx.strokeText(String(number), W * 0.75, H * 0.52);
-  ctx.fillText(String(number), W * 0.75, H * 0.52);
+  // Borde que contrasta con la tela (en camisetas a bastones el número se lee sobre los dos colores).
+  const bodyLum = (lum(kit.primary) + lum(kit.secondary)) / 2;
+  const outline = (fill: string) => (lum(fill) > 0.5 ? 'rgba(10,14,24,0.9)' : bodyLum > 0.45 && lum(fill) > 0.25 ? 'rgba(10,14,24,0.9)' : 'rgba(255,255,255,0.95)');
+  const text = (str: string, cx: number, cy: number, size: number, fill: string, maxWidth = Infinity) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.font = `700 ${size}px Oswald, "Arial Narrow", Arial, sans-serif`;
+    const natural = ctx.measureText(str).width * STRETCH;
+    const fit = natural > maxWidth ? maxWidth / natural : 1;
+    ctx.scale(STRETCH * fit, 1);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(5, size * 0.12);
+    ctx.strokeStyle = outline(fill);
+    ctx.strokeText(str, 0, 0);
+    ctx.fillStyle = fill;
+    ctx.fillText(str, 0, 0);
+    ctx.restore();
+  };
+  const ink = kit.accent;
+  // Frente: escudo genérico con el código del club (pecho izquierdo) y número chico (derecho).
+  if (code) {
+    const bx = W * 0.335;
+    const by = H * 0.43;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.scale(STRETCH, 1);
+    ctx.beginPath();
+    ctx.moveTo(-26, -30);
+    ctx.lineTo(26, -30);
+    ctx.lineTo(26, 6);
+    ctx.quadraticCurveTo(26, 26, 0, 36);
+    ctx.quadraticCurveTo(-26, 26, -26, 6);
+    ctx.closePath();
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.stroke();
+    ctx.restore();
+    text(code, bx, by + 2, 20, kit.primary === ink ? kit.secondary : kit.primary);
+  }
+  text(String(number), W * 0.165, H * 0.44, 46, ink);
+  // Espalda: nombre arriba y número grande.
+  const back = W * 0.75;
+  if (name) {
+    const label = name.toUpperCase();
+    text(label, back, H * 0.36, 46, ink, half * 0.5);
+  }
+  text(String(number), back, H * 0.62, 150, ink);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   kitCache.set(key, tex);
   return tex;
 }

@@ -137,6 +137,7 @@ export function ProfileScreen() {
   const { profile, stats } = session;
   const choice = myClubChoice(session);
   const club = useClubs((s) => s.byId(choice.clubId));
+  const openCharacter = useGame((s) => s.openCharacter);
   const [editing, setEditing] = useState<'avatar' | 'password' | null>(null);
   const bot = loadBotProfile(profile?.id ?? null);
 
@@ -166,7 +167,10 @@ export function ProfileScreen() {
             <span className="profile__username" data-testid="profile-username">{profile.username ?? 'Sin usuario'}</span>
             <span className="profile__level">NIVEL {stats?.level ?? 1} · {stats?.experience ?? 0} XP</span>
           </div>
-          <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing('avatar')} data-testid="btn-edit-profile">CAMBIAR AVATAR</button>
+          <div className="profile__hero-actions">
+            <button type="button" className="btn btn--primary btn--small" onClick={() => openCharacter('profile')} data-testid="btn-edit-character">PERSONALIZAR JUGADOR</button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing('avatar')} data-testid="btn-edit-profile">CAMBIAR AVATAR</button>
+          </div>
         </div>
 
         <section className="profile__club" style={{ ['--club' as string]: club?.home.primary ?? '#59c3ff' }}>

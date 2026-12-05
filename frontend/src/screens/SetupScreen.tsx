@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BOT_LEVELS, levelFromSkill, type BotLevel, type PlayerIndex } from '@pa/game-engine';
 import { getClub, resolveKits } from '@pa/shared';
-import { myClubChoice, useSession } from '../auth/session';
+import { myClubChoice, profileLook, useSession } from '../auth/session';
 import { LEVEL_LABEL, loadBotProfile } from '../bot/botProfile';
 import { ClubPickerField } from '../clubs/ClubPicker';
 import { useClubs } from '../clubs/clubsStore';
@@ -41,6 +41,7 @@ export function SetupScreen() {
       botAdaptive: level === 'adaptativo',
       ...(level !== 'adaptativo' ? { botLevel: level } : {}),
       userId: session.profile?.id ?? null,
+      looks: [profileLook(session.profile), null],
     });
 
   const player = (i: 0 | 1) => (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BOT_LEVELS, type BotLevel } from '@pa/game-engine';
-import { myClubChoice, useSession } from '../auth/session';
+import { myClubChoice, profileLook, useSession } from '../auth/session';
 import { LEVEL_LABEL } from '../bot/botProfile';
 import { ClubPickerField } from '../clubs/ClubPicker';
 import { DRILLS, type DrillType } from '../game/drills';
@@ -28,6 +28,7 @@ export function TrainingScreen() {
       preferredKit: club === choice.clubId ? choice.kit : 'home',
       botLevel: level,
       userId: session.profile?.id ?? null,
+      looks: [profileLook(session.profile), null],
     });
 
   return (

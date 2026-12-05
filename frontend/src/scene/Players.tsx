@@ -24,6 +24,9 @@ function useBodyRefs(): BodyRefs {
     armL: useRef<THREE.Group>(null),
     armR: useRef<THREE.Group>(null),
     torso: useRef<THREE.Group>(null),
+    kneeL: useRef<THREE.Group>(null),
+    kneeR: useRef<THREE.Group>(null),
+    head: useRef<THREE.Group>(null),
   };
 }
 
@@ -60,6 +63,9 @@ export function Shooter({ shadows }: { shadows: boolean }) {
     let armsUp = 0;
     let handsOnHead = 0;
     let lift = 0;
+    let kneeL = 0.08;
+    let kneeR = 0.08;
+    let lean = 0.04;
 
     if (t < 0) {
       pos.copy(RUN_START);
@@ -72,10 +78,17 @@ export function Shooter({ shadows }: { shadows: boolean }) {
       legSwingL = cycle * 0.7;
       legSwingR = -cycle * 0.7;
       armSwing = cycle * 0.6;
+      // Rodillas: se doblan cuando la pierna va hacia atrás (fase de recogida).
+      kneeL = 0.25 + Math.max(0, -cycle) * 1.15;
+      kneeR = 0.25 + Math.max(0, cycle) * 1.15;
+      lean = 0.16 * (1 - smooth(KICK_TIME - 0.25, KICK_TIME, t)) + 0.1;
+      lift = Math.abs(Math.cos(t * 15)) * 0.05 * (1 - smooth(KICK_TIME - 0.3, KICK_TIME, t));
       // Preparación del disparo: pierna derecha atrás.
       const windup = smooth(KICK_TIME - 0.22, KICK_TIME - 0.06, t);
       legSwingL = THREE.MathUtils.lerp(legSwingL, 1.1, windup);
       legSwingR = THREE.MathUtils.lerp(legSwingR, -0.2, windup);
+      kneeL = THREE.MathUtils.lerp(kneeL, 1.5, windup);
+      kneeR = THREE.MathUtils.lerp(kneeR, 0.35, windup);
     } else {
       const after = t - KICK_TIME;
       const k = smooth(0, 0.9, after);
@@ -84,6 +97,9 @@ export function Shooter({ shadows }: { shadows: boolean }) {
       // Golpe y acompañamiento
       const strike = smooth(-0.06, 0.12, after);
       legSwingL = THREE.MathUtils.lerp(1.1, -1.35, strike) * (1 - smooth(0.35, 0.8, after));
+      kneeL = THREE.MathUtils.lerp(1.5, 0.05, smooth(-0.06, 0.06, after)) + 0.3 * smooth(0.35, 0.8, after);
+      kneeR = 0.3 * (1 - smooth(0.2, 0.6, after)) + 0.08;
+      lean = -0.12 * strike * (1 - smooth(0.3, 0.8, after)) + 0.04;
       armSwing = -0.4 * (1 - smooth(0.2, 0.7, after));
       if (phase === 'result' && lastOutcome) {
         if (lastOutcome === 'goal') {
@@ -99,6 +115,10 @@ export function Shooter({ shadows }: { shadows: boolean }) {
     root.rotation.y = yaw;
     refs.legL.current!.rotation.x = -legSwingL;
     refs.legR.current!.rotation.x = -legSwingR;
+    if (refs.kneeL?.current) refs.kneeL.current.rotation.x = kneeL;
+    if (refs.kneeR?.current) refs.kneeR.current.rotation.x = kneeR;
+    if (refs.torso.current) refs.torso.current.rotation.x = lean;
+    if (refs.head?.current) refs.head.current.rotation.x = -lean * 0.6 + (handsOnHead ? 0.25 : 0);
     const armL = refs.armL.current!;
     const armR = refs.armR.current!;
     armL.rotation.x = armSwing * (1 - armsUp) - handsOnHead * 2.5;
@@ -107,7 +127,17 @@ export function Shooter({ shadows }: { shadows: boolean }) {
     armR.rotation.z = 0.15 + armsUp * 2.6 - handsOnHead * 0.7;
   });
 
-  return <Footballer kit={side.kit} number={isBot ? 99 : number} code={side.club?.code ?? ''} refs={refs} shadows={shadows} />;
+  return (
+    <Footballer
+      kit={side.kit}
+      number={isBot ? 99 : number}
+      code={side.club?.code ?? ''}
+      name={side.shirtName}
+      look={side.look}
+      refs={refs}
+      shadows={shadows}
+    />
+  );
 }
 
 const tmpQ = new THREE.Quaternion();
@@ -162,9 +192,23 @@ export function Keeper({ shadows }: { shadows: boolean }) {
     refs.legR.current!.rotation.x = -crouch * 2;
     refs.torso.current!.position.y = -crouch * 0.4;
     refs.torso.current!.rotation.x = crouch * 1.2;
+    if (refs.kneeL?.current) refs.kneeL.current.rotation.x = crouch * 3.2 + dive * 0.25;
+    if (refs.kneeR?.current) refs.kneeR.current.rotation.x = crouch * 3.2 + dive * 0.1;
+    if (refs.head?.current) refs.head.current.rotation.x = -crouch * 0.9;
   });
 
-  return <Footballer kit={keeperSide.keeperKit} number={1} code="" refs={refs} shadows={shadows} keeper />;
+  return (
+    <Footballer
+      kit={keeperSide.keeperKit}
+      number={1}
+      code=""
+      name={keeperSide.shirtName}
+      look={keeperSide.look}
+      refs={refs}
+      shadows={shadows}
+      keeper
+    />
+  );
 }
 
 function ballTexture() {
