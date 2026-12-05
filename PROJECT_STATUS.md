@@ -17,6 +17,10 @@
 | 9 | Publicidad, panel de administración | — |
 | 10 | Seguridad, optimización, pruebas, lanzamiento | — |
 
+## Publicación
+- En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
+- Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
+
 ## Etapa 1: qué funciona de verdad
 
 ### Estructura
