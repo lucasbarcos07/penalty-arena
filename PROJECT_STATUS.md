@@ -1,15 +1,15 @@
 # PROJECT_STATUS — PENALTY ARENA
 
-Última actualización: 4 de diciembre de 2026 · **Etapa actual: 1 (terminada, esperando aprobación)**
+Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2 y 4** (por pedido, la 4 se adelantó a la 3)
 
 ## Resumen de etapas
 
 | Etapa | Contenido | Estado |
 |---|---|---|
 | 1 | Estructura, diseño visual, menú, estadio 3D, mecánica de penales | ✅ Terminada |
-| 2 | Registro, autenticación, perfiles, clubes, camisetas | ⏳ Pendiente de aprobación |
+| 2 | Registro, autenticación, perfiles, clubes, camisetas | ✅ Terminada (Google: falta cargar credenciales) |
 | 3 | Backend, Socket.IO, multijugador, búsqueda de rivales, reconexión | — |
-| 4 | Bots adaptativos, entrenamiento completo | — |
+| 4 | Bots adaptativos, entrenamiento completo | ✅ Terminada |
 | 5 | Rankings, hinchadas, puntuación colectiva | — |
 | 6 | Ligas, ascensos y descensos, ciclos de 72 h | — |
 | 7 | Torneos, temporadas, campeones | — |
@@ -20,6 +20,24 @@
 ## Publicación
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
+
+## Etapa 2: cuentas, perfiles y clubes
+- **Base de datos (Supabase, proyecto `penalty-arena`, São Paulo, plan gratuito)**: `divisions`, `clubs`, `club_kits`, `division_memberships` (con historial), `profiles`, `player_statistics`, vista `clubs_current`, función `username_available`. Migraciones en `database/supabase/migrations/`.
+- **Seguridad**: RLS en todas las tablas; clubes/camisetas/divisiones solo lectura; cada usuario solo puede modificar `username`, `avatar_id`, `favorite_club_id` y `preferred_kit` de su propio perfil (permisos por columna). Estadísticas, nivel y experiencia no son editables desde el navegador. Probado con `database/tests/rls_profiles.sql`. Revisor de seguridad de Supabase: sin advertencias.
+- **Cuenta**: registro e inicio de sesión con correo y contraseña, verificación de correo, recuperación de contraseña, cierre de sesión. Botón de Google listo (falta activar el proveedor con credenciales de Google Cloud).
+- **Perfil**: nombre de usuario único (verificación en vivo), 12 avatares originales, club y camiseta, nivel/experiencia, estadísticas competitivas (en 0 hasta la Etapa 3), nivel del bot adaptativo.
+- **SELECCIONAR CLUB** rediseñada: buscador sin tildes, pestañas Primera/Segunda (Serie A y B), grilla con **escudos originales generados** por club, ficha con escudo grande, paleta y camisetas titular/alternativa (frente y espalda). En celular la ficha aparece como hoja inferior. Los invitados pueden elegir club (se guarda en el dispositivo y pasa a la cuenta al registrarse).
+- Los clubes se leen de la base de datos (configurables por temporada) con respaldo local si no hay conexión.
+
+## Etapa 4: bots adaptativos y entrenamiento
+- **Bot** (`game-engine/src/bot.ts`): niveles Principiante, Intermedio, Avanzado y Experto, o **Adaptativo** (sube o baja según tus resultados, por penal y por partido). Aprende de tus zonas de tiro, potencia, precisión, lado y momento de tus estiradas y resultados recientes. **Nunca recibe tu decisión actual**: solo el historial de penales ya terminados (garantizado por la firma de las funciones y probado). Techo de habilidad: siempre se le puede ganar.
+- **JUGAR CONTRA BOT**: partido completo (patear y atajar), sin pantalla de traspaso. No suma a rankings. Lo aprendido se guarda en el dispositivo.
+- **ENTRENAMIENTO**: Penales libres, Dirección (arco vacío + objetivo), Potencia (franja pedida), Efecto (objetivo con al menos 50 % de efecto) y Atajadas (patea el bot del nivel elegido). Series de 10 con puntaje.
+
+## Pendiente de configuración (requiere tu cuenta)
+1. **URL del sitio en Supabase Auth** (Authentication → URL Configuration): Site URL `https://penalty-arena-coral.vercel.app` y la misma en Redirect URLs. Sin esto, los enlaces de confirmación y recuperación apuntan a localhost.
+2. **Google**: crear credenciales OAuth en Google Cloud y cargarlas en Supabase (Authentication → Providers → Google).
+3. **Correos**: el servidor de correo incluido en Supabase tiene un límite muy bajo (unos pocos correos por hora). Antes del lanzamiento conviene configurar un SMTP propio (por ejemplo Resend, con plan gratuito).
 
 ## Etapa 1: qué funciona de verdad
 
@@ -58,8 +76,9 @@
 ### Pruebas (todas pasan)
 - `game-engine`: 27 pruebas (determinismo, puntería, efecto, palo, red, atajadas por lado y momento, ángulos, validación, reglas de serie, muerte súbita).
 - `shared`: 8 pruebas (30 clubes, 16/7/7, ids únicos, choque de camisetas).
-- `frontend`: 14 pruebas unitarias (controles, calidad, flujo completo de partida local y entrenamiento).
-- Playwright: 8 pruebas end-to-end en Chrome de escritorio (1366×768) y Pixel 7 (táctil). Cubren el menú y los botones, los ajustes guardados, el entrenamiento con teclado, una partida local con traspaso y atajada, el entrenamiento táctil y que nada desborde la pantalla en celular.
+- `frontend`: 23 pruebas unitarias (controles, calidad, partida local, partido contra bot, entrenamientos, búsqueda de clubes, escudos).
+- `game-engine`: +12 pruebas del bot (no conoce la decisión, explota patrones según nivel, nunca imposible, adaptación).
+- Playwright: 15 pruebas end-to-end (se suman selección de club, pantalla de cuenta, partido contra bot y entrenamientos). Antes eran 8 en Chrome de escritorio (1366×768) y Pixel 7 (táctil). Cubren el menú y los botones, los ajustes guardados, el entrenamiento con teclado, una partida local con traspaso y atajada, el entrenamiento táctil y que nada desborde la pantalla en celular.
 
 ## Pendiente / limitaciones conocidas
 - **Colores de clubes**: los marcados con `colorsNeedReview: true` en `shared/src/clubs.ts` (más de la mitad) deben confirmarse antes del lanzamiento. Son editables y en la Etapa 2 pasan a la base de datos.
@@ -70,4 +89,4 @@
 - La balanza de dificultad (alcance del arquero, desvío por potencia) quedó calibrada a ~80 % de goles contra el arquero básico. Se revisará con pruebas de jugadores reales.
 
 ## Próximo paso
-Esperando aprobación para la **Etapa 2** (Supabase Auth, perfiles, clubes y camisetas en la base de datos). Para esa etapa vas a necesitar crear un proyecto gratuito en Supabase; te explico cómo cuando empecemos.
+Completar la configuración pendiente (URL y Google) y luego la **Etapa 3**: servidor Node + Socket.IO, partidas online, búsqueda de rivales y reconexión.

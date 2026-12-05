@@ -31,3 +31,12 @@ La dirección de salida se resuelve iterativamente para compensar la gravedad y 
 
 ## Calibración
 `npx tsx game-engine/scripts/probe.ts` imprime resultados de tiros típicos y el porcentaje de goles contra el arquero básico (actualmente ~80 %). Las constantes están en `constants.ts`.
+
+## Bots (`bot.ts`, Etapa 4)
+- `botKeeperDecision(modelo, habilidad, semilla)` y `botShotDecision(modelo, habilidad, semilla)`: no reciben la decisión actual del jugador.
+- `PlayerModel`: zonas de tiro (6), potencia media, precisión, goles, lado/momento de estiradas, atajadas y últimos 10 resultados. Se actualiza con `recordPlayerShot` / `recordPlayerKeeping` **después** de cada penal.
+- Habilidad 0,05–0,95: más habilidad = más explotación del historial, mejor momento de estirada, tiros más precisos y uso de efecto compensado. Niveles: Principiante 0,15 · Intermedio 0,40 · Avanzado 0,65 · Experto 0,88.
+- Adaptación: ±0,01 por penal y +0,06/−0,05 por partido.
+
+## Arco vacío
+`simulatePenalty(tiro, null, semilla)` simula sin arquero (entrenamientos de puntería).
