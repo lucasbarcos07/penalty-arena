@@ -143,6 +143,8 @@ export interface OnlineMatchInfo {
   opponentAway: { since: number; graceSeconds: number } | null;
   ended: EndedEvent | null;
   timeoutKick: boolean;
+  /** Resultado del penal en curso, que se suma al marcador al mostrarse. */
+  pendingOutcome: ShotOutcome | null;
 }
 
 /** Envío de decisiones al servidor (lo registra el cliente online para evitar dependencias circulares). */
@@ -360,6 +362,10 @@ export const useGame = create<GameState>()((set, get) => ({
   showResult: () => {
     const s = get();
     if (s.phase !== 'live' || !live.result || !live.shot) return;
+    if (s.mode === 'online' && s.online?.pendingOutcome) {
+      // El marcador se actualiza recién cuando se ve el resultado.
+      set({ match: applyKick(s.match, s.online.pendingOutcome), online: { ...s.online, pendingOutcome: null } });
+    }
     if (live.result.outcome === 'goal') live.lastGoalAt = performance.now();
     const verdict =
       s.mode === 'practice'
@@ -464,6 +470,7 @@ export const useGame = create<GameState>()((set, get) => ({
       opponentAway: isNewMatch ? null : (prev?.opponentAway ?? null),
       ended: null,
       timeoutKick: newKick ? false : (prev?.timeoutKick ?? false),
+      pendingOutcome: newKick ? null : (prev?.pendingOutcome ?? null),
     };
     let phase = s.phase;
     if (snap.phase === 'aiming' && (newKick || s.mode !== 'online' || (s.phase !== 'aim' && s.phase !== 'wait'))) {
@@ -500,11 +507,19 @@ export const useGame = create<GameState>()((set, get) => ({
   onlineResolved: (e) => {
     const s = get();
     if (!s.online || e.matchId !== s.online.matchId) return;
+    const behind = s.match.kicks.length === e.kickIndex && !s.match.finished;
     if (!e.shot) {
       resetLiveForKick();
-      set({ phase: 'result', lastOutcome: 'miss', lastVerdict: null, online: { ...s.online, timeoutKick: true, deadlineAt: null } });
+      set({
+        phase: 'result',
+        lastOutcome: 'miss',
+        lastVerdict: null,
+        match: behind ? applyKick(s.match, 'miss') : s.match,
+        online: { ...s.online, timeoutKick: true, deadlineAt: null, pendingOutcome: null },
+      });
       return;
     }
+    if (behind) set({ online: { ...s.online, pendingOutcome: e.outcome } });
     live.shot = e.shot;
     live.keeper = e.keeper;
     live.seed = e.seed;
@@ -521,7 +536,8 @@ export const useGame = create<GameState>()((set, get) => ({
     const s = get();
     if (!s.online || e.matchId !== s.online.matchId) return;
     live.running = false;
-    set({ phase: 'finished', online: { ...s.online, ended: e, opponentAway: null, deadlineAt: null } });
+    const match = s.online.pendingOutcome && !s.match.finished ? applyKick(s.match, s.online.pendingOutcome) : s.match;
+    set({ phase: 'finished', match, online: { ...s.online, ended: e, opponentAway: null, deadlineAt: null, pendingOutcome: null } });
   },
 
   setOpponentConnected: (connected, graceSeconds) => {

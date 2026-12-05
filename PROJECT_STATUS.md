@@ -1,6 +1,6 @@
 # PROJECT_STATUS — PENALTY ARENA
 
-Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2 y 4** (por pedido, la 4 se adelantó a la 3)
+Última actualización: 5 de diciembre de 2026 · **Etapas terminadas: 1, 2, 3 y 4**
 
 ## Resumen de etapas
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | 1 | Estructura, diseño visual, menú, estadio 3D, mecánica de penales | ✅ Terminada |
 | 2 | Registro, autenticación, perfiles, clubes, camisetas | ✅ Terminada (Google: falta cargar credenciales) |
-| 3 | Backend, Socket.IO, multijugador, búsqueda de rivales, reconexión | — |
+| 3 | Backend, Socket.IO, multijugador, búsqueda de rivales, reconexión | ✅ Terminada |
 | 4 | Bots adaptativos, entrenamiento completo | ✅ Terminada |
 | 5 | Rankings, hinchadas, puntuación colectiva | — |
 | 6 | Ligas, ascensos y descensos, ciclos de 72 h | — |
@@ -18,8 +18,22 @@
 | 10 | Seguridad, optimización, pruebas, lanzamiento | — |
 
 ## Publicación
+- Servidor de partidas: https://penalty-arena-server.onrender.com (Render, plan gratuito; se duerme tras 15 min sin uso y tarda ~1 min en despertar). Salud: `/health`.
 - En vivo: https://penalty-arena-coral.vercel.app (Vercel, plan gratuito)
 - Repositorio: https://github.com/lucasbarcos07/penalty-arena (público). Cada push a `main` se publica solo.
+
+## Etapa 3: multijugador online
+- **Servidor** (`backend/`): Node + Fastify + Socket.IO, autoridad total. Cola de búsqueda (aviso a los 45 s con opción de bot), salas de 2, turnos alternados, 15 s para patear (si no, errado), resolución con la misma física determinista, una sesión por usuario, límite de mensajes por conexión.
+- **Anti-trampa**: el tiro se guarda en el servidor y se revela recién cuando el arquero decide (o vence su plazo). En online el arquero debe tirarse hasta el remate (+80 ms). Las entradas se validan con el mismo código del motor.
+- **Desconexiones**: pausa con 30 s de gracia; al volver se recupera el estado completo (si se cortó en plena carrera, se repite la carrera). Si no vuelve, gana el rival; abandono voluntario = derrota.
+- **Registro**: `matches`, `match_events` y la función `record_online_match` (solo con la clave secreta del servidor, transacción única, idempotente). Experiencia: victoria 30, derrota 10, +2 gol, +3 atajada; nivel = 1 + XP/100. Historial de partidas en el perfil.
+- **Probado en producción** el 5/12: partida completa entre dos cuentas reales (7-8 en muerte súbita), registrada con estadísticas y experiencia correctas.
+
+## Celular
+- En vertical la cámara se acerca para que el arco ocupe el ancho de la pantalla.
+- Apuntar arrastrando el dedo en cualquier parte (movimiento relativo, preciso); tocar el arco salta a ese punto.
+- Controles compactos al alcance del pulgar (potencia arriba, efecto y PATEAR abajo), botón de salir compacto, botón de pantalla completa (Android), sin zoom ni menús de pulsación larga.
+- Horizontal en pantallas bajas: interfaz reducida.
 
 ## Etapa 2: cuentas, perfiles y clubes
 - **Base de datos (Supabase, proyecto `penalty-arena`, São Paulo, plan gratuito)**: `divisions`, `clubs`, `club_kits`, `division_memberships` (con historial), `profiles`, `player_statistics`, vista `clubs_current`, función `username_available`. Migraciones en `database/supabase/migrations/`.
@@ -79,7 +93,8 @@
 - `shared`: 8 pruebas (30 clubes, 16/7/7, ids únicos, choque de camisetas).
 - `frontend`: 23 pruebas unitarias (controles, calidad, partida local, partido contra bot, entrenamientos, búsqueda de clubes, escudos).
 - `game-engine`: +12 pruebas del bot (no conoce la decisión, explota patrones según nivel, nunca imposible, adaptación).
-- Playwright: 15 pruebas end-to-end (se suman selección de club, pantalla de cuenta, partido contra bot y entrenamientos). Antes eran 8 en Chrome de escritorio (1366×768) y Pixel 7 (táctil). Cubren el menú y los botones, los ajustes guardados, el entrenamiento con teclado, una partida local con traspaso y atajada, el entrenamiento táctil y que nada desborde la pantalla en celular.
+- `backend`: 13 pruebas de integración con clientes Socket.IO reales (emparejamiento, tiro oculto, turnos, plazos, reconexión, desconexión, abandono, sesión única).
+- Playwright: 17 pruebas end-to-end (se suman selección de club, pantalla de cuenta, partido contra bot y entrenamientos). Antes eran 8 en Chrome de escritorio (1366×768) y Pixel 7 (táctil). Cubren el menú y los botones, los ajustes guardados, el entrenamiento con teclado, una partida local con traspaso y atajada, el entrenamiento táctil y que nada desborde la pantalla en celular.
 
 ## Pendiente / limitaciones conocidas
 - **Colores de clubes**: los marcados con `colorsNeedReview: true` en `shared/src/clubs.ts` (más de la mitad) deben confirmarse antes del lanzamiento. Son editables y en la Etapa 2 pasan a la base de datos.
@@ -90,4 +105,4 @@
 - La balanza de dificultad (alcance del arquero, desvío por potencia) quedó calibrada a ~80 % de goles contra el arquero básico. Se revisará con pruebas de jugadores reales.
 
 ## Próximo paso
-Completar la configuración pendiente (URL y Google) y luego la **Etapa 3**: servidor Node + Socket.IO, partidas online, búsqueda de rivales y reconexión.
+**Etapa 5**: rankings de jugadores y clubes, hinchadas y puntuación colectiva.

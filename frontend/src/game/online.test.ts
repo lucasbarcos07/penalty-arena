@@ -79,6 +79,19 @@ describe('partida online en el cliente', () => {
     expect(live.result?.outcome).toBe(expected);
   });
 
+  it('el marcador suma el penal al mostrarse el resultado y al terminar la partida', () => {
+    useGame.getState().applyOnlineSnapshot(snap());
+    useGame.getState().onlineRunup({ matchId: 'm1', kickIndex: 0, startsInMs: 0, latestDive: 1.08 });
+    const shot = { aimU: 0.9, aimV: 0.85, power: 0.4, curve: 0 };
+    const keeper = { diveTime: null, dirU: 0, dirV: 0 };
+    const outcome = simulatePenalty(shot, keeper, 5).outcome;
+    useGame.getState().onlineResolved({ matchId: 'm1', kickIndex: 0, shot, keeper, seed: 5, outcome, reason: 'normal', score: [0, 0] });
+    expect(useGame.getState().match.kicks).toHaveLength(0);
+    live.t = live.result!.decidedAt + 0.5;
+    useGame.getState().showResult();
+    expect(useGame.getState().match.kicks).toHaveLength(1);
+  });
+
   it('si el pateador no patea a tiempo se muestra como errado', () => {
     useGame.getState().applyOnlineSnapshot(snap());
     useGame.getState().onlineResolved({ matchId: 'm1', kickIndex: 0, shot: null, keeper: { diveTime: null, dirU: 0, dirV: 0 }, seed: 0, outcome: 'miss', reason: 'timeout', score: [0, 0] });
