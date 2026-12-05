@@ -505,3 +505,16 @@ button { touch-action: manipulation; }
   .club-detail__cta { position: sticky; bottom: 0; margin-top: auto; flex: none; box-shadow: 0 -12px 24px rgba(10, 17, 32, 0.95); margin-bottom: max(14px, env(safe-area-inset-bottom)); }
   .picker-modal { height: min(70dvh, 620px); }
 }
+
+/* Menú principal: en pantallas bajas (celular) se puede deslizar para ver todos los botones. */
+.menu { overflow-y: auto; overflow-x: hidden; }
+.menu > * { flex-shrink: 0; }
+.menu__grid { width: 100%; }
+.menu__secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.menu-btn { min-width: 0; }
+.menu-btn__text { overflow: hidden; }
+@media (max-width: 420px) {
+  .menu__secondary .menu-btn { padding: 10px 10px 10px 12px; gap: 8px; }
+  .menu__secondary .menu-btn__label { font-size: clamp(14px, 4.3vw, 17px); letter-spacing: 0.02em; }
+  .menu__secondary .menu-btn__sub { font-size: 10.5px; }
+}
