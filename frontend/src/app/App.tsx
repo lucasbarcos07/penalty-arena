@@ -1,12 +1,34 @@
+import { useEffect } from 'react';
+import { useSession } from '../auth/session';
+import { useClubs } from '../clubs/clubsStore';
 import { useGame } from '../game/store';
 import { GameCanvas } from '../scene/GameCanvas';
+import { AuthScreen, NewPasswordModal } from '../screens/AuthScreen';
+import { ClubSelectScreen } from '../screens/ClubSelectScreen';
 import { MainMenu } from '../screens/MainMenu';
 import { MatchScreen } from '../screens/MatchScreen';
+import { OnboardingModal, ProfileScreen } from '../screens/ProfileScreen';
 import { SettingsModal } from '../screens/SettingsModal';
 import { SetupScreen } from '../screens/SetupScreen';
+import { TrainingScreen } from '../screens/TrainingScreen';
 
 export function App() {
   const screen = useGame((s) => s.screen);
+  const goTo = useGame((s) => s.goTo);
+  const profile = useSession((s) => s.profile);
+  const ready = useSession((s) => s.ready);
+
+  useEffect(() => {
+    void useClubs.getState().load();
+    void useSession.getState().init();
+  }, []);
+
+  // El perfil requiere sesión: si se cierra, volvemos al menú.
+  useEffect(() => {
+    if (ready && screen === 'profile' && !profile) goTo('menu');
+    if (screen === 'auth' && profile) goTo('menu');
+  }, [ready, screen, profile, goTo]);
+
   return (
     <div className={`app app--${screen}`}>
       <GameCanvas />
@@ -14,8 +36,14 @@ export function App() {
       <div className="ui-layer">
         {screen === 'menu' && <MainMenu />}
         {screen === 'setup' && <SetupScreen />}
+        {screen === 'training' && <TrainingScreen />}
         {screen === 'match' && <MatchScreen />}
+        {screen === 'clubs' && <ClubSelectScreen />}
+        {screen === 'auth' && <AuthScreen />}
+        {screen === 'profile' && <ProfileScreen />}
         <SettingsModal />
+        <OnboardingModal />
+        <NewPasswordModal />
       </div>
     </div>
   );

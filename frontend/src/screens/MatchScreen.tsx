@@ -3,14 +3,19 @@ import {
   currentKeeper,
   currentShooter,
   isSuddenDeath,
+  levelFromSkill,
   playerStats,
   score,
   type PlayerIndex,
 } from '@pa/game-engine';
+import { LEVEL_LABEL } from '../bot/botProfile';
+import { Crest } from '../clubs/Crest';
 import { releaseShot, startCharge } from '../game/actions';
-import { useGame, type Side } from '../game/store';
-import { isCoarsePointer, KitSwatch, Modal, PowerBar } from '../ui/components';
+import { drillInfo } from '../game/drills';
+import { live } from '../game/live';
+import { botShoots, humanKeeps, useGame, type Side } from '../game/store';
 import { CURVE_STEP } from '../input/controls';
+import { isCoarsePointer, KitSwatch, Modal, PowerBar } from '../ui/components';
 
 const OUTCOME_TEXT = {
   goal: { title: '¡GOOOL!', cls: 'is-goal' },
@@ -21,6 +26,10 @@ const OUTCOME_TEXT = {
 
 function sideLabel(s: Side) {
   return s.club ? `${s.name} · ${s.club.shortName}` : s.name;
+}
+
+function TeamBadge({ side, size = 26 }: { side: Side; size?: number }) {
+  return side.club ? <Crest club={side.club} size={size} /> : <KitSwatch kit={side.kit} size={size} />;
 }
 
 function ScoreHud() {
@@ -43,7 +52,7 @@ function ScoreHud() {
   };
   const team = (p: PlayerIndex) => (
     <div className={`score-hud__team ${shooter === p ? 'is-shooting' : ''}`}>
-      <KitSwatch kit={sides[p].kit} size={26} />
+      <TeamBadge side={sides[p]} />
       <div className="score-hud__info">
         <span className="score-hud__code">{sides[p].club?.code ?? `J${p + 1}`}</span>
         <span className="score-hud__name">{sides[p].name}</span>
@@ -67,15 +76,31 @@ function ScoreHud() {
 
 function PracticeHud() {
   const p = useGame((s) => s.practice);
-  const pct = p.kicks ? Math.round((p.goals / p.kicks) * 100) : 0;
+  const drill = useGame((s) => s.drill);
+  const bot = useGame((s) => s.bot);
+  const info = drillInfo(drill);
+  const pct = p.kicks ? Math.round(((drill === 'free' ? p.goals : p.successes) / p.kicks) * 100) : 0;
   return (
     <div className="practice-hud" data-testid="practice-hud">
-      <span className="practice-hud__tag">ENTRENAMIENTO · ARQUERO BÁSICO</span>
+      <span className="practice-hud__tag">
+        ENTRENAMIENTO · {info.title}
+        {drill === 'free' && ' · ARQUERO BÁSICO'}
+        {drill === 'saves' && bot && ` · PATEADOR ${LEVEL_LABEL[levelFromSkill(bot.skill)].toUpperCase()}`}
+      </span>
       <div className="practice-hud__stats">
-        <span><b data-testid="practice-kicks">{p.kicks}</b> tiros</span>
-        <span><b data-testid="practice-goals">{p.goals}</b> goles</span>
-        <span><b>{p.saved}</b> atajados</span>
-        <span><b>{p.missed}</b> afuera</span>
+        <span><b data-testid="practice-kicks">{p.kicks}</b>{info.series ? ` / ${info.series}` : ''} tiros</span>
+        {drill === 'free' ? (
+          <>
+            <span><b data-testid="practice-goals">{p.goals}</b> goles</span>
+            <span><b>{p.saved}</b> atajados</span>
+            <span><b>{p.missed}</b> afuera</span>
+          </>
+        ) : (
+          <>
+            <span><b data-testid="practice-successes">{p.successes}</b> {drill === 'saves' ? 'evitados' : 'aciertos'}</span>
+            <span><b data-testid="practice-points">{p.points}</b> puntos</span>
+          </>
+        )}
         <span><b>{pct}%</b> efectividad</span>
       </div>
     </div>
@@ -101,10 +126,26 @@ function CurveControl() {
   );
 }
 
+function DrillGoal() {
+  const drill = useGame((s) => s.drill);
+  const mode = useGame((s) => s.mode);
+  if (mode !== 'practice') return null;
+  const text =
+    drill === 'aim'
+      ? 'Embocá la pelota dentro del círculo verde'
+      : drill === 'curve'
+        ? 'Acertá al círculo verde con al menos 50 % de efecto'
+        : drill === 'power' && live.powerBand
+          ? `Hacé gol con potencia entre ${Math.round(live.powerBand[0] * 100)} % y ${Math.round(live.powerBand[1] * 100)} %`
+          : null;
+  return text ? <div className="drill-goal" data-testid="drill-goal">{text}</div> : null;
+}
+
 function AimPanel() {
   const coarse = isCoarsePointer();
   return (
     <div className="aim-panel" data-testid="aim-panel">
+      <DrillGoal />
       <p className="hint">
         {coarse
           ? 'Arrastrá sobre el arco para apuntar · mantené PATEAR para cargar y soltá'
@@ -112,7 +153,7 @@ function AimPanel() {
       </p>
       <div className="aim-panel__row">
         <CurveControl />
-        <PowerBar />
+        <PowerBar band={live.powerBand} />
         <button
           type="button"
           className="kick-btn"
@@ -136,23 +177,27 @@ function AimPanel() {
   );
 }
 
+function KeeperInstructions() {
+  const coarse = isCoarsePointer();
+  return (
+    <p className="modal__text">
+      {coarse
+        ? 'Durante la carrera del pateador, tocá la parte del arco hacia donde te querés tirar. El momento en que tocás es el momento en que te tirás.'
+        : 'Durante la carrera, apuntá con el mouse (o flechas) y hacé clic (o Espacio) para tirarte. Muy temprano: caés antes de que llegue la pelota. Muy tarde: no llegás.'}
+    </p>
+  );
+}
+
 export function MatchScreen() {
-  const mode = useGame((s) => s.mode);
-  const phase = useGame((s) => s.phase);
-  const match = useGame((s) => s.match);
-  const sides = useGame((s) => s.sides);
-  const lastOutcome = useGame((s) => s.lastOutcome);
-  const kickIndex = useGame((s) => s.kickIndex);
-  const confirmIntro = useGame((s) => s.confirmIntro);
-  const beginLive = useGame((s) => s.beginLive);
-  const goToMenu = useGame((s) => s.goToMenu);
-  const rematch = useGame((s) => s.rematch);
+  const state = useGame();
+  const { mode, phase, match, sides, lastOutcome, lastVerdict, kickIndex, confirmIntro, beginLive, goToMenu, rematch, bot, drill, practice, goTo } = state;
   const [confirmExit, setConfirmExit] = useState(false);
 
-  const local = mode === 'local';
-  const shooter = local && !match.finished ? currentShooter(match) : 0;
-  const keeper = local && !match.finished ? currentKeeper(match) : 1;
+  const versus = mode === 'local' || mode === 'bot';
+  const shooter = versus && !match.finished ? currentShooter(match) : mode === 'practice' && drill === 'saves' ? 1 : 0;
+  const keeper = versus && !match.finished ? currentKeeper(match) : shooter === 0 ? 1 : 0;
   const coarse = isCoarsePointer();
+  const isBotShot = botShoots(state);
 
   return (
     <div className="screen match" data-testid="match-screen" data-phase={phase}>
@@ -160,36 +205,44 @@ export function MatchScreen() {
         <button type="button" className="btn btn--ghost btn--small" onClick={() => setConfirmExit(true)} data-testid="btn-exit">
           ✕ SALIR
         </button>
-        {local ? <ScoreHud /> : <PracticeHud />}
+        {versus ? <ScoreHud /> : <PracticeHud />}
       </div>
 
       {phase === 'aim' && (
         <>
           <div className="turn-tag">
             PATEA: <b>{sideLabel(sides[shooter])}</b>
+            {mode === 'bot' && bot && <> · ataja el bot ({LEVEL_LABEL[levelFromSkill(bot.skill)]})</>}
           </div>
           <AimPanel />
         </>
       )}
 
-      {phase === 'live' && local && (
+      {phase === 'live' && humanKeeps(state) && (
         <div className="turn-tag turn-tag--keeper" data-testid="keeper-hint">
-          ATAJA: <b>{sides[keeper].name}</b> · {coarse ? 'tocá donde te querés tirar' : 'apuntá y hacé clic o Espacio'} en el momento justo
+          ATAJA: <b>{mode === 'local' ? sides[keeper].name : 'VOS'}</b> · {coarse ? 'tocá donde te querés tirar' : 'apuntá y hacé clic o Espacio'} en el momento justo
         </div>
       )}
 
       {phase === 'result' && lastOutcome && (
-        <div className={`result-banner ${OUTCOME_TEXT[lastOutcome].cls}`} data-testid="result-banner" data-outcome={lastOutcome}>
-          {OUTCOME_TEXT[lastOutcome].title}
-        </div>
+        <>
+          <div className={`result-banner ${OUTCOME_TEXT[lastOutcome].cls}`} data-testid="result-banner" data-outcome={lastOutcome}>
+            {OUTCOME_TEXT[lastOutcome].title}
+          </div>
+          {lastVerdict && mode === 'practice' && drill !== 'free' && (
+            <div className={`verdict ${lastVerdict.success ? 'is-ok' : 'is-bad'}`} data-testid="drill-verdict">
+              {lastVerdict.success ? `✓ ¡Bien! +${lastVerdict.points}` : `✕ ${lastVerdict.reason}${lastVerdict.points ? ` · +${lastVerdict.points}` : ''}`}
+            </div>
+          )}
+        </>
       )}
 
-      {phase === 'intro' && local && (
+      {phase === 'intro' && mode === 'local' && (
         <Modal testId="intro">
           <span className="modal__kicker">PENAL {kickIndex + 1}{isSuddenDeath(match) ? ' · MUERTE SÚBITA' : ''}</span>
           <h2 className="modal__title">LE TOCA PATEAR A {sides[shooter].name.toUpperCase()}</h2>
           <div className="matchup">
-            <div><KitSwatch kit={sides[shooter].kit} /> <span>Patea<br /><b>{sides[shooter].name}</b></span></div>
+            <div><TeamBadge side={sides[shooter]} size={40} /> <span>Patea<br /><b>{sides[shooter].name}</b></span></div>
             <div><KitSwatch kit={sides[keeper].keeperKit} /> <span>Ataja<br /><b>{sides[keeper].name}</b></span></div>
           </div>
           <p className="modal__text"><b>{sides[keeper].name}</b>: no mires la pantalla mientras {sides[shooter].name} apunta.</p>
@@ -199,15 +252,24 @@ export function MatchScreen() {
         </Modal>
       )}
 
-      {phase === 'handoff' && (
+      {phase === 'intro' && isBotShot && (
+        <Modal testId="intro-bot">
+          <span className="modal__kicker">
+            {mode === 'bot' ? `PENAL ${kickIndex + 1}${isSuddenDeath(match) ? ' · MUERTE SÚBITA' : ''}` : `ATAJADA ${practice.kicks + 1} DE ${drillInfo(drill).series}`}
+          </span>
+          <h2 className="modal__title">PATEA EL BOT · ATAJÁS VOS</h2>
+          <KeeperInstructions />
+          <div className="modal__actions">
+            <button type="button" className="btn btn--primary btn--big" onClick={confirmIntro} data-testid="btn-intro-ok">¡LISTO!</button>
+          </div>
+        </Modal>
+      )}
+
+      {phase === 'handoff' && mode === 'local' && (
         <Modal opaque testId="handoff">
           <span className="modal__kicker">TIRO DECIDIDO</span>
           <h2 className="modal__title">PASALE EL DISPOSITIVO A {sides[keeper].name.toUpperCase()}</h2>
-          <p className="modal__text">
-            {coarse
-              ? 'Durante la carrera del pateador, tocá la parte del arco hacia donde te querés tirar. El momento en que tocás es el momento en que te tirás.'
-              : 'Durante la carrera del pateador, apuntá con el mouse (o flechas) y hacé clic (o Espacio) para tirarte. Si te tirás muy temprano, caés antes de que llegue la pelota; muy tarde, no llegás.'}
-          </p>
+          <KeeperInstructions />
           <div className="modal__actions">
             <button type="button" className="btn btn--primary btn--big" onClick={beginLive} data-testid="btn-keeper-ready">
               SOY {sides[keeper].name.toUpperCase()} · ¡LISTO!
@@ -216,10 +278,12 @@ export function MatchScreen() {
         </Modal>
       )}
 
-      {phase === 'finished' && match.winner !== null && (
+      {phase === 'finished' && versus && match.winner !== null && (
         <Modal testId="finished">
           <span className="modal__kicker">FINAL DEL PARTIDO</span>
-          <h2 className="modal__title modal__title--win">¡GANÓ {sides[match.winner].name.toUpperCase()}!</h2>
+          <h2 className="modal__title modal__title--win">
+            {mode === 'bot' ? (match.winner === 0 ? '¡GANASTE!' : 'GANÓ EL BOT') : `¡GANÓ ${sides[match.winner].name.toUpperCase()}!`}
+          </h2>
           <p className="modal__score">{score(match).join(' - ')}</p>
           <table className="stats-table">
             <thead>
@@ -236,6 +300,11 @@ export function MatchScreen() {
               })}
             </tbody>
           </table>
+          {mode === 'bot' && bot?.adaptive && (
+            <p className="modal__text" data-testid="bot-level-after">
+              Nivel del bot para la próxima: <b>{LEVEL_LABEL[levelFromSkill(bot.skill)]}</b>. No cuenta para rankings.
+            </p>
+          )}
           <div className="modal__actions">
             <button type="button" className="btn btn--ghost" onClick={goToMenu} data-testid="btn-menu">MENÚ</button>
             <button type="button" className="btn btn--primary" onClick={rematch} data-testid="btn-rematch">REVANCHA</button>
@@ -243,10 +312,23 @@ export function MatchScreen() {
         </Modal>
       )}
 
+      {phase === 'finished' && mode === 'practice' && (
+        <Modal testId="series-done">
+          <span className="modal__kicker">ENTRENAMIENTO · {drillInfo(drill).title}</span>
+          <h2 className="modal__title modal__title--win">SERIE TERMINADA</h2>
+          <p className="modal__score">{practice.successes} / {practice.kicks}</p>
+          <p className="modal__text">{practice.points} puntos</p>
+          <div className="modal__actions">
+            <button type="button" className="btn btn--ghost" onClick={() => goTo('training')}>OTRO ENTRENAMIENTO</button>
+            <button type="button" className="btn btn--primary" onClick={rematch} data-testid="btn-rematch">REPETIR</button>
+          </div>
+        </Modal>
+      )}
+
       {confirmExit && (
         <Modal top testId="confirm-exit">
           <h2 className="modal__title">¿SALIR DE LA PARTIDA?</h2>
-          <p className="modal__text">{local ? 'Se pierde el resultado de esta partida local.' : 'Se reinician las estadísticas del entrenamiento.'}</p>
+          <p className="modal__text">{mode === 'practice' ? 'Se pierden las estadísticas de este entrenamiento.' : 'Se pierde el resultado de esta partida.'}</p>
           <div className="modal__actions">
             <button type="button" className="btn btn--ghost" onClick={() => setConfirmExit(false)}>SEGUIR JUGANDO</button>
             <button type="button" className="btn btn--danger" onClick={goToMenu} data-testid="btn-confirm-exit">SALIR</button>

@@ -20,6 +20,12 @@ export const live = {
   keeper: { diveTime: null, dirU: 0, dirV: 0 } as KeeperInput,
   result: null as ShotResult | null,
   seed: 0,
+  /** Arco vacío (entrenamientos de puntería, potencia y efecto). */
+  emptyGoal: false,
+  /** Objetivo del entrenamiento sobre el arco (coordenadas de mira normalizadas, radio en metros). */
+  target: null as { u: number; v: number; r: number } | null,
+  /** Banda de potencia pedida en el entrenamiento de potencia. */
+  powerBand: null as [number, number] | null,
   /** Marca de tiempo (performance.now) del último gol, para animar red e hinchada. */
   lastGoalAt: -1e9,
 };
@@ -34,4 +40,6 @@ export function resetLiveForKick(): void {
   live.keeper = { diveTime: null, dirU: 0, dirV: 0 };
   live.aim = { u: 0, v: 0.45 };
   live.keeperDir = { u: 0, v: 0.45 };
+  live.target = null;
+  live.powerBand = null;
 }

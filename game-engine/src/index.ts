@@ -9,3 +9,4 @@ export * from './goalkeeper';
 export * from './simulate';
 export * from './match';
 export * from './basicKeeper';
+export * from './bot';

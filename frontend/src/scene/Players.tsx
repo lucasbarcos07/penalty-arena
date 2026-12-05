@@ -10,7 +10,7 @@ import {
   keeperStateAt,
 } from '@pa/game-engine';
 import { live } from '../game/live';
-import { shooterIndex, useGame } from '../game/store';
+import { humanKeeps, shooterIndex, useGame } from '../game/store';
 import { aimToGoalPoint } from '@pa/game-engine';
 import { Footballer, type BodyRefs } from './Footballer';
 import { sampleBall } from './sampling';
@@ -44,6 +44,7 @@ export function Shooter({ shadows }: { shadows: boolean }) {
   const idx = useGame(shooterIndex);
   const side = sides[idx];
   const number = idx === 0 ? 10 : 9;
+  const isBot = useGame((s) => s.mode !== 'local' && idx === 1);
 
   useFrame(({ clock }) => {
     const root = refs.root.current;
@@ -106,7 +107,7 @@ export function Shooter({ shadows }: { shadows: boolean }) {
     armR.rotation.z = 0.15 + armsUp * 2.6 - handsOnHead * 0.7;
   });
 
-  return <Footballer kit={side.kit} number={number} code={side.club?.code ?? ''} refs={refs} shadows={shadows} />;
+  return <Footballer kit={side.kit} number={isBot ? 99 : number} code={side.club?.code ?? ''} refs={refs} shadows={shadows} />;
 }
 
 const tmpQ = new THREE.Quaternion();
@@ -123,7 +124,11 @@ export function Keeper({ shadows }: { shadows: boolean }) {
   useFrame(({ clock }) => {
     const root = refs.root.current;
     if (!root) return;
-    const { phase, lastOutcome } = useGame.getState();
+    const gs = useGame.getState();
+    const { phase, lastOutcome } = gs;
+    const empty = gs.mode === 'practice' && (gs.drill === 'aim' || gs.drill === 'power' || gs.drill === 'curve');
+    root.visible = !empty;
+    if (empty) return;
     const t = live.running ? live.t : -1;
     const st = keeperStateAt(live.keeper, t);
     const time = clock.elapsedTime;
@@ -245,10 +250,22 @@ export function Ball({ shadows }: { shadows: boolean }) {
 export function AimMarkers() {
   const shooterRef = useRef<THREE.Group>(null);
   const keeperRef = useRef<THREE.Group>(null);
+  const targetRef = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
-    const { phase, mode } = useGame.getState();
+    const gs = useGame.getState();
+    const { phase } = gs;
     const s = shooterRef.current;
     const k = keeperRef.current;
+    const tg = targetRef.current;
+    if (tg) {
+      tg.visible = !!live.target && (phase === 'aim' || phase === 'live' || phase === 'result');
+      if (live.target) {
+        const tp = aimToGoalPoint(live.target.u, live.target.v);
+        tg.position.set(tp.x, tp.y, GOAL_LINE_Z - 0.05);
+        tg.scale.setScalar(live.target.r);
+        tg.rotation.z = clock.elapsedTime * 0.6;
+      }
+    }
     if (s) {
       s.visible = phase === 'aim';
       const p = aimToGoalPoint(live.aim.u, live.aim.v);
@@ -257,7 +274,7 @@ export function AimMarkers() {
       s.scale.setScalar(pulse);
     }
     if (k) {
-      k.visible = phase === 'live' && mode === 'local' && live.keeper.diveTime === null && live.t < KICK_TIME + 0.8;
+      k.visible = phase === 'live' && humanKeeps(gs) && live.keeper.diveTime === null && live.t < KICK_TIME + 0.8;
       k.position.set(live.keeperDir.u * GOAL_HALF_WIDTH, live.keeperDir.v * GOAL_HEIGHT, GOAL_LINE_Z - 0.3);
     }
   });
@@ -266,17 +283,31 @@ export function AimMarkers() {
       <group ref={shooterRef}>
         <mesh>
           <ringGeometry args={[0.2, 0.26, 40]} />
-          <meshBasicMaterial color="#f5c84b" toneMapped={false} transparent opacity={0.95} depthTest={false} />
+          <meshBasicMaterial color="#f5c84b" toneMapped={false} transparent opacity={0.95} depthTest={false} side={THREE.DoubleSide} />
         </mesh>
         <mesh>
           <circleGeometry args={[0.05, 20]} />
-          <meshBasicMaterial color="#ffffff" toneMapped={false} depthTest={false} />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} depthTest={false} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+      <group ref={targetRef}>
+        <mesh>
+          <ringGeometry args={[0.86, 1, 48]} />
+          <meshBasicMaterial color="#3ddc84" toneMapped={false} transparent opacity={0.95} depthTest={false} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh>
+          <ringGeometry args={[0.42, 0.5, 40]} />
+          <meshBasicMaterial color="#3ddc84" toneMapped={false} transparent opacity={0.8} depthTest={false} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh>
+          <circleGeometry args={[1, 48]} />
+          <meshBasicMaterial color="#3ddc84" toneMapped={false} transparent opacity={0.12} depthTest={false} side={THREE.DoubleSide} />
         </mesh>
       </group>
       <group ref={keeperRef}>
         <mesh>
           <ringGeometry args={[0.32, 0.38, 6]} />
-          <meshBasicMaterial color="#59c3ff" toneMapped={false} transparent opacity={0.9} depthTest={false} />
+          <meshBasicMaterial color="#59c3ff" toneMapped={false} transparent opacity={0.9} depthTest={false} side={THREE.DoubleSide} />
         </mesh>
       </group>
     </>

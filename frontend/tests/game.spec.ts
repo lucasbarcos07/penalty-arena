@@ -4,7 +4,8 @@ function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    // Errores de red hacia Supabase no son fallas del juego (el juego sigue sin conexión).
+    if (m.type() === 'error' && !/Failed to load resource|ERR_|supabase/i.test(m.text())) errors.push(m.text());
   });
   return errors;
 }
@@ -16,12 +17,11 @@ test.describe('menú principal', () => {
     await expect(page.getByTestId('main-menu')).toBeVisible();
     await expect(page.locator('canvas')).toBeVisible();
     await expect(page.getByRole('img', { name: 'PENALTY ARENA' })).toBeVisible();
-    await expect(page.getByTestId('btn-local')).toBeEnabled();
-    await expect(page.getByTestId('btn-training')).toBeEnabled();
-    await expect(page.getByTestId('btn-settings')).toBeEnabled();
+    for (const id of ['btn-bot', 'btn-local', 'btn-training', 'btn-profile', 'btn-settings', 'btn-my-club']) {
+      await expect(page.getByTestId(id)).toBeEnabled();
+    }
     const locked: [string, number][] = [
-      ['btn-online', 3], ['btn-bot', 4], ['btn-compete', 7], ['btn-leagues', 6],
-      ['btn-fans', 5], ['btn-custom', 8], ['btn-profile', 2],
+      ['btn-online', 3], ['btn-compete', 7], ['btn-leagues', 6], ['btn-fans', 5], ['btn-custom', 8],
     ];
     for (const [id, stage] of locked) {
       const b = page.getByTestId(id);
@@ -50,6 +50,7 @@ test.describe('escritorio (teclado y mouse)', () => {
     const errors = collectErrors(page);
     await page.goto('/');
     await page.getByTestId('btn-training').click();
+    await page.getByTestId('drill-free').click();
     await page.getByTestId('btn-start').click();
     await expect(page.getByTestId('match-screen')).toHaveAttribute('data-phase', 'aim');
     await page.keyboard.down('ArrowLeft');
@@ -71,7 +72,10 @@ test.describe('escritorio (teclado y mouse)', () => {
     await page.getByTestId('btn-local').click();
     await page.getByTestId('name-0').fill('Ana');
     await page.getByTestId('name-1').fill('Beto');
-    await page.getByTestId('club-1').selectOption('mvd-wanderers');
+    await page.getByTestId('club-1').click();
+    await page.getByTestId('club-1-modal').getByTestId('club-search').fill('wanderers');
+    await page.getByTestId('club-1-modal').getByTestId('club-mvd-wanderers').click();
+    await expect(page.getByTestId('club-1')).toContainText('Montevideo Wanderers');
     await page.getByTestId('first-shooter').selectOption('0');
     await page.getByTestId('btn-start').click();
     await expect(page.getByTestId('intro')).toContainText('ANA');
@@ -110,6 +114,7 @@ test.describe('celular (táctil)', () => {
     const errors = collectErrors(page);
     await page.goto('/');
     await page.getByTestId('btn-training').tap();
+    await page.getByTestId('drill-free').tap();
     await page.getByTestId('btn-start').tap();
     await expect(page.getByTestId('aim-panel')).toBeVisible();
     await expect(page.getByTestId('btn-kick')).toBeVisible();
@@ -127,5 +132,85 @@ test.describe('celular (táctil)', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow).toBe(false);
     await expect(page.getByTestId('btn-settings')).toBeInViewport();
+  });
+});
+
+test.describe('Etapa 2: clubes y cuenta', () => {
+  test('seleccionar club: buscar, ver ficha, elegir camiseta alternativa y guardarlo', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.getByTestId('btn-my-club').click();
+    await expect(page.getByTestId('club-select')).toBeVisible();
+    await page.getByTestId('tab-segunda').click();
+    await expect(page.getByText('SERIE A')).toBeVisible();
+    await expect(page.getByText('SERIE B')).toBeVisible();
+    await page.getByTestId('club-search').fill('danubio');
+    await page.getByTestId('club-danubio').click();
+    await expect(page.getByTestId('club-detail')).toContainText('Danubio');
+    await page.getByTestId('kit-away').click();
+    await page.getByTestId('btn-choose-club').click();
+    await expect(page.getByTestId('main-menu')).toBeVisible();
+    await expect(page.getByTestId('btn-my-club')).toContainText('DAN');
+    await page.reload();
+    await expect(page.getByTestId('btn-my-club')).toContainText('DAN');
+    expect(errors).toEqual([]);
+  });
+
+  test('pantalla de cuenta: iniciar sesión, crear cuenta y recuperar contraseña', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-profile').click();
+    await expect(page.getByTestId('auth-screen')).toBeVisible();
+    await expect(page.getByTestId('btn-google')).toBeVisible();
+    await page.getByTestId('tab-signup').click();
+    await expect(page.getByTestId('auth-submit')).toHaveText('CREAR CUENTA');
+    await page.getByTestId('tab-login').click();
+    await page.getByText('¿Olvidaste tu contraseña?').click();
+    await expect(page.getByTestId('auth-submit')).toHaveText('ENVIAR ENLACE');
+  });
+});
+
+test.describe('Etapa 4: bot y entrenamiento', () => {
+  test.skip(({ isMobile }) => isMobile, 'solo escritorio');
+
+  test('contra el bot: el bot patea, vos atajás, y después pateás vos', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await page.getByTestId('btn-bot').click();
+    await page.getByTestId('level-experto').click();
+    await page.getByTestId('first-shooter').selectOption('1');
+    await page.getByTestId('btn-start').click();
+    await expect(page.getByTestId('intro-bot')).toBeVisible();
+    await page.getByTestId('btn-intro-ok').click();
+    await expect(page.getByTestId('keeper-hint')).toBeVisible();
+    await page.waitForTimeout(1300);
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('result-banner')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByTestId('match-screen')).toHaveAttribute('data-phase', 'aim', { timeout: 8000 });
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(350);
+    await page.keyboard.up('Space');
+    await expect(page.getByTestId('result-banner')).toBeVisible({ timeout: 8000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('entrenamiento de dirección: objetivo, veredicto y puntaje', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-training').click();
+    await page.getByTestId('drill-aim').click();
+    await page.getByTestId('btn-start').click();
+    await expect(page.getByTestId('drill-goal')).toContainText('círculo verde');
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('Space');
+    await expect(page.getByTestId('drill-verdict')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByTestId('practice-kicks')).toHaveText('1', { timeout: 8000 });
+  });
+
+  test('entrenamiento de potencia muestra la franja pedida', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('btn-training').click();
+    await page.getByTestId('drill-power').click();
+    await page.getByTestId('btn-start').click();
+    await expect(page.getByTestId('power-band')).toBeVisible();
   });
 });

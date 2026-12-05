@@ -12,7 +12,7 @@ import {
 } from '../input/controls';
 import { cancelCharge, releaseShot, startCharge } from './actions';
 import { live } from './live';
-import { NEXT_KICK_DELAY, RESULT_BANNER_DELAY, useGame } from './store';
+import { humanKeeps, NEXT_KICK_DELAY, RESULT_BANNER_DELAY, useGame } from './store';
 
 const goalPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), GOAL_LINE_Z);
 const raycaster = new THREE.Raycaster();
@@ -28,7 +28,7 @@ export function MatchDirector() {
 
     if (s.phase === 'aim') {
       live.aim = moveAimWithKeys(live.aim, live.keys, dt, { u: AIM_U_LIMIT, vMax: AIM_V_MAX });
-    } else if (s.phase === 'live' && s.mode === 'local' && live.keeper.diveTime === null) {
+    } else if (s.phase === 'live' && humanKeeps(s) && live.keeper.diveTime === null) {
       live.keeperDir = moveAimWithKeys(live.keeperDir, live.keys, dt, { u: 1, vMax: 1 });
     }
 
@@ -62,7 +62,7 @@ export function InputBridge() {
 
     const keeperCanAim = () => {
       const s = useGame.getState();
-      return s.phase === 'live' && s.mode === 'local' && live.keeper.diveTime === null;
+      return s.phase === 'live' && humanKeeps(s) && live.keeper.diveTime === null;
     };
 
     const onMove = (e: PointerEvent) => {

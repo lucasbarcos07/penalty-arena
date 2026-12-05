@@ -57,7 +57,7 @@ export function KitSwatch({ kit, size = 44 }: { kit: KitDesign; size?: number })
 }
 
 /** Barra de potencia: se actualiza con requestAnimationFrame leyendo el estado continuo. */
-export function PowerBar() {
+export function PowerBar({ band = null }: { band?: [number, number] | null }) {
   const fill = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -77,6 +77,13 @@ export function PowerBar() {
   return (
     <div className="power-bar" data-testid="power-bar">
       <div className="power-bar__track">
+        {band && (
+          <div
+            className="power-bar__band"
+            style={{ left: `${band[0] * 100}%`, width: `${(band[1] - band[0]) * 100}%` }}
+            data-testid="power-band"
+          />
+        )}
         <div ref={fill} className="power-bar__fill" />
         <div className="power-bar__risk" style={{ left: `${OVERPOWER_THRESHOLD * 100}%` }} />
       </div>

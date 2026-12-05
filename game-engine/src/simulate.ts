@@ -27,9 +27,12 @@ const AFTER_DECISION = 1.3;
  * Simula un penal completo de forma determinista.
  * Mismo (shot, keeper, seed) ⇒ mismo resultado, en el navegador o en el servidor.
  */
-export function simulatePenalty(shotIn: ShotInput, keeperIn: KeeperInput, seed: number): ShotResult {
+/**
+ * `keeperIn = null` simula un arco vacío (entrenamientos de puntería).
+ */
+export function simulatePenalty(shotIn: ShotInput, keeperIn: KeeperInput | null, seed: number): ShotResult {
   const shot = sanitizeShot(shotIn);
-  const keeper = sanitizeKeeper(keeperIn);
+  const keeper = keeperIn === null ? null : sanitizeKeeper(keeperIn);
   const launch = computeLaunch(shot, seed >>> 0);
 
   const s: BallState = { p: { ...BALL_SPOT }, v: { ...launch.velocity } };
@@ -56,7 +59,7 @@ export function simulatePenalty(shotIn: ShotInput, keeperIn: KeeperInput, seed: 
     stepBall(s, shot.curve);
 
     // Arquero (solo puede tocar la pelota antes de que entre al arco).
-    if (!insideGoal) {
+    if (keeper && !insideGoal) {
       const k = keeperStateAt(keeper, t);
       const closest = closestOnSegment(s.p, k.feet, k.hands);
       if (!keeperTouched && collideCapsule(s, closest, k.radius, KEEPER_RESTITUTION)) {

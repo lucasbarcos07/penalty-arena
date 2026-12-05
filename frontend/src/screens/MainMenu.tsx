@@ -1,3 +1,7 @@
+import { Avatar } from '../auth/Avatar';
+import { myClubChoice, useSession } from '../auth/session';
+import { useClubs } from '../clubs/clubsStore';
+import { Crest } from '../clubs/Crest';
 import { useGame } from '../game/store';
 import { MenuButton } from '../ui/components';
 import { Icon } from '../ui/Icons';
@@ -16,59 +20,80 @@ const I = {
   gear: <Icon name="gear" />,
 };
 
+function ProfileCard() {
+  const session = useSession();
+  const goTo = useGame((s) => s.goTo);
+  const openClubs = useGame((s) => s.openClubs);
+  const choice = myClubChoice(session);
+  const club = useClubs((s) => s.byId(choice.clubId));
+  const { profile, stats, ready } = session;
+  const xpForNext = (stats?.level ?? 1) * 100;
+
+  return (
+    <aside className="profile-card" data-testid="profile-card">
+      <button type="button" className="profile-card__main" onClick={() => goTo(profile ? 'profile' : 'auth')} data-testid="profile-card-open">
+        {profile ? <Avatar id={profile.avatar_id} size={50} /> : <span className="profile-card__avatar" aria-hidden="true">?</span>}
+        <span className="profile-card__body">
+          <span className="profile-card__name" data-testid="profile-card-name">
+            {profile ? (profile.username ?? 'Completá tu perfil') : 'INVITADO'}
+          </span>
+          {profile ? (
+            <>
+              <span className="profile-card__stats">
+                <span>NIVEL <b>{stats?.level ?? 1}</b></span>
+                <span>{stats?.experience ?? 0} XP</span>
+                <span title="Las monedas llegan en la Etapa 8">MONEDAS <b>—</b></span>
+              </span>
+              <span className="xp-bar" aria-label={`Experiencia ${stats?.experience ?? 0} de ${xpForNext}`}>
+                <span style={{ width: `${Math.min(100, ((stats?.experience ?? 0) / xpForNext) * 100)}%` }} />
+              </span>
+            </>
+          ) : (
+            <span className="profile-card__hint">{ready ? 'Iniciá sesión o creá tu cuenta' : 'Conectando…'}</span>
+          )}
+        </span>
+      </button>
+      <button type="button" className="profile-card__club" onClick={() => openClubs('menu')} data-testid="btn-my-club" title="Seleccionar club">
+        {club ? <Crest club={club} size={40} /> : <span className="profile-card__noclub">+</span>}
+        <span>{club ? club.code : 'CLUB'}</span>
+      </button>
+    </aside>
+  );
+}
+
 export function MainMenu() {
   const openSetup = useGame((s) => s.openSetup);
+  const goTo = useGame((s) => s.goTo);
   const setSettingsOpen = useGame((s) => s.setSettingsOpen);
+  const profile = useSession((s) => s.profile);
 
   return (
     <div className="screen menu" data-testid="main-menu">
       <div className="menu__top">
         <Logo />
-        <aside className="profile-card" data-testid="profile-card">
-          <div className="profile-card__avatar" aria-hidden="true">?</div>
-          <div className="profile-card__body">
-            <span className="profile-card__name">INVITADO</span>
-            <span className="profile-card__hint">
-              Cuenta, nivel, experiencia, monedas y club llegan en la Etapa 2.
-            </span>
-          </div>
-        </aside>
+        <ProfileCard />
       </div>
 
       <nav className="menu__grid" aria-label="Menú principal">
         <div className="menu__primary">
-          <MenuButton
-            variant="primary"
-            icon={I.local}
-            label="PARTIDA LOCAL"
-            sub="1 vs 1 en el mismo dispositivo"
-            onClick={() => openSetup('local')}
-            testId="btn-local"
-          />
-          <MenuButton
-            variant="primary"
-            icon={I.train}
-            label="ENTRENAMIENTO"
-            sub="Práctica de pateo · arquero básico"
-            onClick={() => openSetup('practice')}
-            testId="btn-training"
-          />
+          <MenuButton variant="primary" icon={I.bot} label="JUGAR CONTRA BOT" sub="Un rival que aprende cómo jugás" onClick={() => openSetup('bot')} testId="btn-bot" />
+          <MenuButton variant="primary" icon={I.local} label="PARTIDA LOCAL" sub="1 vs 1 en el mismo dispositivo" onClick={() => openSetup('local')} testId="btn-local" />
         </div>
         <div className="menu__secondary">
+          <MenuButton icon={I.train} label="ENTRENAMIENTO" sub="Dirección, potencia, efecto, atajadas" onClick={() => openSetup('practice')} testId="btn-training" />
+          <MenuButton icon={I.profile} label="PERFIL" sub={profile ? 'Tu cuenta y tu club' : 'Iniciar sesión'} onClick={() => goTo(profile ? 'profile' : 'auth')} testId="btn-profile" />
           <MenuButton icon={I.online} label="JUGAR ONLINE" stage={3} testId="btn-online" />
-          <MenuButton icon={I.bot} label="JUGAR CONTRA BOT" stage={4} testId="btn-bot" />
           <MenuButton icon={I.cup} label="COMPETIR" stage={7} testId="btn-compete" />
           <MenuButton icon={I.league} label="LIGAS" stage={6} testId="btn-leagues" />
           <MenuButton icon={I.fans} label="HINCHADAS" stage={5} testId="btn-fans" />
           <MenuButton icon={I.custom} label="PERSONALIZACIÓN" stage={8} testId="btn-custom" />
-          <MenuButton icon={I.profile} label="PERFIL" stage={2} testId="btn-profile" />
           <MenuButton icon={I.gear} label="AJUSTES" sub="Calidad gráfica" onClick={() => setSettingsOpen(true)} testId="btn-settings" />
         </div>
       </nav>
 
       <footer className="menu__footer">
-        <span>Versión 0.1 · Etapa 1</span>
-        <span>Camisetas: diseños originales inspirados en los colores de cada club. No son oficiales.</span>
+        <span>Versión 0.3 · Etapas 1, 2 y 4</span>
+        <span>Escudos y camisetas: diseños originales inspirados en los colores de cada club. No son oficiales.</span>
       </footer>
     </div>
   );

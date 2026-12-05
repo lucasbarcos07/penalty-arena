@@ -73,3 +73,80 @@ describe('entrenamiento', () => {
     expect(useGame.getState().phase).toBe('aim');
   });
 });
+
+describe('contra el bot', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useGame.getState().startMatch({
+      mode: 'bot', names: ['Ana', 'Bot'], clubIds: ['penarol', 'nacional'], firstShooter: 0, botAdaptive: true, userId: null,
+    });
+  });
+
+  it('el jugador patea primero sin pantalla de traspaso y el bot ataja sin conocer el tiro', () => {
+    expect(useGame.getState().phase).toBe('aim');
+    useGame.getState().lockShot({ aimU: 0.8, aimV: 0.8, power: 0.5, curve: 0 });
+    expect(useGame.getState().phase).toBe('live');
+    expect(live.keeper.diveTime).not.toBeNull();
+  });
+
+  it('cuando patea el bot, el jugador ataja en vivo', () => {
+    runKick({ aimU: 0.8, aimV: 0.8, power: 0.5, curve: 0 });
+    expect(useGame.getState().phase).toBe('intro');
+    useGame.getState().confirmIntro();
+    expect(useGame.getState().phase).toBe('live');
+    expect(live.shot).not.toBeNull();
+    live.t = KICK_TIME;
+    live.keeperDir = { u: 0.5, v: 0.3 };
+    useGame.getState().keeperDive();
+    expect(live.keeper.diveTime).toBeCloseTo(KICK_TIME);
+  });
+
+  it('aprende del jugador y guarda la habilidad adaptativa al terminar', () => {
+    let guard = 0;
+    while (useGame.getState().phase !== 'finished' && guard++ < 40) {
+      const st = useGame.getState();
+      if (st.phase === 'intro') {
+        st.confirmIntro();
+        live.t = live.result!.decidedAt + 0.2;
+        useGame.getState().showResult();
+        useGame.getState().finishKick();
+      } else {
+        runKick({ aimU: 0.9, aimV: 0.85, power: 0.45, curve: 0 });
+      }
+    }
+    const st = useGame.getState();
+    expect(st.phase).toBe('finished');
+    expect(st.bot!.model.shots).toBeGreaterThan(0);
+    expect(st.bot!.model.keeperFaced).toBeGreaterThan(0);
+    const saved = JSON.parse(localStorage.getItem('pa.bot.invitado')!);
+    expect(saved.matches).toBe(1);
+  });
+});
+
+describe('entrenamientos', () => {
+  it('dirección: arco vacío, objetivo y serie de 10', () => {
+    useGame.getState().startMatch({ mode: 'practice', drill: 'aim', names: ['Ana', ''], clubIds: ['danubio', null], firstShooter: 0 });
+    expect(live.target).not.toBeNull();
+    for (let i = 0; i < 10; i++) {
+      const t = live.target!;
+      runKick({ aimU: t.u, aimV: t.v, power: 0.2, curve: 0 });
+    }
+    const st = useGame.getState();
+    expect(st.phase).toBe('finished');
+    expect(st.practice.kicks).toBe(10);
+    // Apuntando al centro del objetivo con poca potencia, casi todos deberían ser aciertos.
+    expect(st.practice.successes).toBeGreaterThanOrEqual(7);
+  });
+
+  it('potencia: hay una franja pedida', () => {
+    useGame.getState().startMatch({ mode: 'practice', drill: 'power', names: ['Ana', ''], clubIds: ['danubio', null], firstShooter: 0 });
+    expect(live.powerBand).not.toBeNull();
+  });
+
+  it('atajadas: patea el bot y ataja el jugador', () => {
+    useGame.getState().startMatch({ mode: 'practice', drill: 'saves', names: ['Ana', ''], clubIds: ['danubio', null], firstShooter: 0, botLevel: 'experto' });
+    expect(useGame.getState().phase).toBe('intro');
+    useGame.getState().confirmIntro();
+    expect(useGame.getState().phase).toBe('live');
+  });
+});
